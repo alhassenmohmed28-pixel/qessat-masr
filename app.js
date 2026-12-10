@@ -4,6 +4,7 @@
    Complete App + Offline Stories Cache
    Supabase + Auth + Admin + Stories
    Reading Fonts + Automatic Sync
+   Secret Story Completion Surprise
 ========================================= */
 
 const SUPABASE_URL = 'https://bhudyegwlztfslhkbdjf.supabase.co';
@@ -26,6 +27,10 @@ let readerFontSize = Number(localStorage.getItem('readerFontSize')) || 20;
 /* إعدادات التخزين الأوفلاين */
 const STORIES_CACHE_KEY = 'qessat_masr_stories_v1';
 let storiesSyncing = false;
+
+/* نظام إنجاز القصص */
+const READ_STORIES_KEY = 'qessat_masr_read_stories_v1';
+const SECRET_UNLOCK_KEY = 'qessat_masr_secret_unlocked_v1';
 
 /* منع تكرار تشغيل تسجيل الشيخ */
 let introPlayed = false;
@@ -62,6 +67,180 @@ function showError(message) {
 
 function text(ar, en) {
   return lang === 'ar' ? ar : en;
+}
+
+/* =========================================
+   نظام إنجاز القصص
+========================================= */
+
+function getReadStories() {
+  try {
+    const value = JSON.parse(
+      localStorage.getItem(READ_STORIES_KEY) || '[]'
+    );
+
+    return Array.isArray(value) ? value.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function checkSecretUnlock() {
+  const published = allStories.filter(
+    story => story && story.id != null
+  );
+
+  const read = getReadStories();
+
+  const unlocked = published.length > 0 &&
+    published.every(story => read.includes(String(story.id)));
+
+  if (unlocked) {
+    localStorage.setItem(SECRET_UNLOCK_KEY, 'true');
+  }
+
+  return unlocked;
+}
+
+function markStoryAsRead(story) {
+  if (!story || story.id == null) return false;
+
+  const readStories = getReadStories();
+  const id = String(story.id);
+
+  if (!readStories.includes(id)) {
+    readStories.push(id);
+
+    try {
+      localStorage.setItem(
+        READ_STORIES_KEY,
+        JSON.stringify(readStories)
+      );
+    } catch (error) {
+      console.warn('Could not save reading progress:', error);
+    }
+  }
+
+  const wasUnlocked =
+    localStorage.getItem(SECRET_UNLOCK_KEY) === 'true';
+
+  const unlocked = checkSecretUnlock();
+
+  if (unlocked && !wasUnlocked) {
+    showSecretSurprise();
+  }
+
+  updateReadingStatus();
+
+  return unlocked;
+}
+
+function updateReadingStatus() {
+  const status = $('readingProgressStatus');
+
+  if (!status) return;
+
+  const published = allStories.filter(
+    story => story && story.id != null
+  );
+
+  const read = getReadStories();
+
+  const completed = published.filter(
+    story => read.includes(String(story.id))
+  ).length;
+
+  status.textContent = text(
+    `أنهيت ${completed} من ${published.length} قصة`,
+    `Completed ${completed} of ${published.length} stories`
+  );
+}
+
+function showSecretSurprise() {
+  if ($('secretSurprise')) return;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'secretSurprise';
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:100001;
+    overflow-y:auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:rgba(0,0,0,.97);
+    color:#f5ead1;
+    text-align:center;
+    font-family:inherit;
+  `;
+
+  overlay.innerHTML = `
+    <div style="
+      width:100%;
+      max-width:600px;
+      padding:30px 20px;
+      border:1px solid #c9a45d;
+      border-radius:22px;
+      background:linear-gradient(145deg,#292014,#100e0a);
+      box-shadow:0 0 45px rgba(201,164,93,.2);
+    ">
+      <div style="font-size:70px">𓂀</div>
+      <p style="color:#d8b66e;letter-spacing:3px">QESSAT MASR</p>
+
+      <h1 style="color:#e6c681">
+        ${text('سر مصر الأخير', 'The Last Secret of Egypt')}
+      </h1>
+
+      <p style="font-size:18px;line-height:2">
+        ${text(
+          'لقد أكملت رحلتك بين عصور مصر وحضارتها، وقرأت جميع حكايات المكتبة. والآن أصبحت واحدًا من حراس أسرار مصر!',
+          'You completed your journey through Egypt’s eras and read every story in the library. You are now a Guardian of Egypt’s Secrets!'
+        )}
+      </p>
+
+      <div style="
+        margin:25px 0;
+        padding:20px;
+        border:1px solid #b99755;
+        border-radius:15px;
+        background:#17130d;
+      ">
+        <div style="font-size:48px">🏆</div>
+        <h2 style="color:#e6c681">
+          ${text('حارس أسرار مصر', 'Guardian of Egypt’s Secrets')}
+        </h2>
+        <p>
+          ${text(
+            'لقب خاص للقارئ الذي أكمل جميع الحكايات.',
+            'A special title for readers who complete every story.'
+          )}
+        </p>
+      </div>
+
+      <h2 style="color:#e6c681">
+        ${text('السر الذي لا ينتهي', 'The Secret That Never Ends')}
+      </h2>
+
+      <p style="font-size:18px;line-height:2">
+        ${text(
+          'ليس سر مصر في الذهب أو القصور وحدها، بل في حضارة تركت أثرها عبر آلاف السنين، وفي شعب يحمل حكايات أرضه من جيل إلى جيل. مصر ليست مجرد تاريخ نقرأه، بل حكاية مستمرة تُكتب كل يوم.',
+          'Egypt’s secret is not only in gold or palaces, but in a civilization whose legacy spans thousands of years, and in a people who carry the stories of their land from one generation to the next. Egypt is not just history we read; it is a continuing story written every day.'
+        )}
+      </p>
+
+      <button id="closeSecretSurprise" class="gold-btn"
+        style="width:100%;padding:15px;margin-top:20px">
+        ${text('العودة إلى حكايات مصر', 'Return to Egypt’s Stories')}
+      </button>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  $('closeSecretSurprise').onclick = () => overlay.remove();
 }
 
 /* =========================================
@@ -199,7 +378,6 @@ if (enterBtn) {
 
     window.scrollTo(0, 0);
 
-    // تشغيل تسجيل الشيخ مرة واحدة عند الدخول
     if (audio && !introPlayed) {
       introPlayed = true;
 
@@ -240,6 +418,8 @@ function updateLanguage() {
   if (explorerOpen) {
     renderExplorer();
   }
+
+  updateReadingStatus();
 }
 
 if (langBtn) {
@@ -603,18 +783,16 @@ async function saveStory(event) {
 ========================================= */
 
 async function loadStories() {
-  // منع تكرار طلبات المزامنة
   if (storiesSyncing) return;
 
-  // عرض القصص المحفوظة فوراً
   const cachedStories = getCachedStories();
 
   if (cachedStories !== null) {
     allStories = cachedStories;
     renderStories();
+    checkSecretUnlock();
   }
 
-  // إذا لا يوجد إنترنت نكتفي بالنسخة المحفوظة
   if (!navigator.onLine) {
     console.log('Offline mode: cached stories displayed');
     return;
@@ -633,20 +811,20 @@ async function loadStories() {
 
     allStories = data || [];
 
-    // حفظ أحدث نسخة بعد نجاح الاتصال
     saveCachedStories(allStories);
 
     renderStories();
+    checkSecretUnlock();
 
     console.log('Stories synchronized successfully');
 
   } catch (error) {
     console.error('Stories synchronization failed:', error);
 
-    // الاحتفاظ بالنسخة القديمة عند فشل الاتصال
     if (cachedStories !== null) {
       allStories = cachedStories;
       renderStories();
+      checkSecretUnlock();
     }
 
   } finally {
@@ -956,7 +1134,33 @@ function createExplorer() {
       line-height: 2.1;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
-      padding-bottom: 50px;
+      padding-bottom: 25px;
+    }
+
+    #storyExplorer .reader-completion {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      margin: 20px 0 35px;
+      border: 1px solid #c9a45d;
+      border-radius: 12px;
+      background: linear-gradient(145deg,#302719,#17130d);
+      color: #e6c681;
+      font: inherit;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #storyExplorer .reader-completion:disabled {
+      opacity: .7;
+      cursor: default;
+    }
+
+    #storyExplorer .reader-progress {
+      color: #d8b66e;
+      text-align: center;
+      margin: 12px 0;
+      font-size: 14px;
     }
 
     #storyExplorer .explorer-empty {
@@ -1082,6 +1286,8 @@ function renderExplorer() {
     return;
   }
 
+  const readStories = getReadStories();
+
   stories.forEach(story => {
     const card = document.createElement('article');
     card.className = 'explorer-story-card';
@@ -1112,6 +1318,15 @@ function renderExplorer() {
       : content;
 
     info.append(title, preview);
+
+    if (readStories.includes(String(story.id))) {
+      const badge = document.createElement('p');
+      badge.textContent = text('✓ تمت القراءة', '✓ Read');
+      badge.style.color = '#d8b66e';
+      badge.style.marginTop = '10px';
+      info.appendChild(badge);
+    }
+
     card.appendChild(info);
 
     card.onclick = () => openStory(story);
@@ -1137,6 +1352,29 @@ function openStory(story) {
   currentStory = story;
 
   renderReader();
+}
+
+/* =========================================
+   إنهاء قراءة القصة
+========================================= */
+
+function completeCurrentStory() {
+  if (!currentStory) return;
+
+  const completed = markStoryAsRead(currentStory);
+  const button = $('completeStoryBtn');
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = text(
+      '✓ تم تسجيل إكمال القصة',
+      '✓ Story marked as completed'
+    );
+  }
+
+  if (completed) {
+    console.log('All published stories completed.');
+  }
 }
 
 /* =========================================
@@ -1195,7 +1433,37 @@ function renderReader() {
   content.id = 'readerText';
   content.textContent = storyContent(story);
 
-  reader.append(title, category, controls, content);
+  const progress = document.createElement('p');
+  progress.className = 'reader-progress';
+  progress.id = 'readingProgressStatus';
+
+  const completeButton = document.createElement('button');
+  completeButton.type = 'button';
+  completeButton.className = 'reader-completion';
+  completeButton.id = 'completeStoryBtn';
+  completeButton.textContent = text(
+    'أنهيت قراءة هذه القصة ✓',
+    'I finished reading this story ✓'
+  );
+
+  const alreadyRead = getReadStories().includes(String(story.id));
+
+  if (alreadyRead) {
+    completeButton.disabled = true;
+    completeButton.textContent = text(
+      '✓ تمت قراءة هذه القصة',
+      '✓ This story is completed'
+    );
+  }
+
+  reader.append(
+    title,
+    category,
+    controls,
+    content,
+    progress,
+    completeButton
+  );
 
   $('readerFontSelect').onchange = event => {
     changeReaderFont(event.target.value);
@@ -1209,9 +1477,28 @@ function renderReader() {
     changeReaderFontSize(-2);
   };
 
+  completeButton.onclick = completeCurrentStory;
+
   applyReaderSettings();
+  updateReadingStatus();
 
   explorer.scrollTop = 0;
+
+  /* تسجيل القراءة تلقائيًا عند الوصول لنهاية النص */
+  let completionTriggered = false;
+
+  explorer.onscroll = () => {
+    if (completionTriggered || !currentStory) return;
+
+    const atBottom =
+      explorer.scrollTop + explorer.clientHeight >=
+      explorer.scrollHeight - 80;
+
+    if (atBottom) {
+      completionTriggered = true;
+      completeCurrentStory();
+    }
+  };
 }
 
 /* =========================================
@@ -1410,15 +1697,14 @@ async function loadAdminStories() {
 
 async function initializeApp() {
   try {
-    // عرض القصص المحفوظة حتى قبل اكتمال الاتصال
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
       allStories = cachedStories;
       renderStories();
+      checkSecretUnlock();
     }
 
-    // استعادة جلسة المستخدم عند توفر الإنترنت
     if (navigator.onLine) {
       const { data, error } = await db.auth.getUser();
 
@@ -1435,18 +1721,17 @@ async function initializeApp() {
     updateLoginButton();
     setupFolderNavigation();
 
-    // مزامنة القصص أو عرض النسخة المحفوظة
     await loadStories();
 
   } catch (error) {
     console.error('Initialization error:', error);
 
-    // محاولة الاستمرار بالنسخة المحفوظة
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
       allStories = cachedStories;
       renderStories();
+      checkSecretUnlock();
     }
   }
 }
@@ -1467,4 +1752,4 @@ document.addEventListener('keydown', event => {
 
 initializeApp();
 
-console.log('Qessat Masr - Online and Offline Ready');
+console.log('Qessat Masr - Online, Offline and Secret Achievement Ready');
