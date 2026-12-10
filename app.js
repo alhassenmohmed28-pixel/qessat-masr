@@ -1,8 +1,9 @@
 
 /* =========================================
    QESSAT MASR
-   Complete App + Offline Stories Cache
-   Supabase + Auth + Admin + Stories
+   Complete App
+   Supabase + Google Auth + Password Recovery
+   Admin + Stories + Offline Cache
    Reading Fonts + Automatic Sync
 ========================================= */
 
@@ -18,17 +19,14 @@ let allStories = [];
 let currentFolder = null;
 let currentStory = null;
 let explorerOpen = false;
+let storiesSyncing = false;
+let introPlayed = false;
+let recoveryMode = false;
 
-/* إعدادات القراءة */
+const STORIES_CACHE_KEY = 'qessat_masr_stories_v1';
+
 let readerFont = localStorage.getItem('readerFont') || 'Cairo';
 let readerFontSize = Number(localStorage.getItem('readerFontSize')) || 20;
-
-/* إعدادات التخزين الأوفلاين */
-const STORIES_CACHE_KEY = 'qessat_masr_stories_v1';
-let storiesSyncing = false;
-
-/* منع تكرار تشغيل تسجيل الشيخ */
-let introPlayed = false;
 
 const READER_FONTS = [
   { name: 'Cairo', ar: 'كايرو' },
@@ -65,17 +63,15 @@ function text(ar, en) {
 }
 
 /* =========================================
-   أدوات التخزين الأوفلاين
+   OFFLINE CACHE
 ========================================= */
 
 function getCachedStories() {
   try {
     const saved = localStorage.getItem(STORIES_CACHE_KEY);
-
     if (!saved) return null;
 
     const stories = JSON.parse(saved);
-
     return Array.isArray(stories) ? stories : null;
 
   } catch (error) {
@@ -90,7 +86,6 @@ function saveCachedStories(stories) {
       STORIES_CACHE_KEY,
       JSON.stringify(stories)
     );
-
     return true;
 
   } catch (error) {
@@ -100,7 +95,7 @@ function saveCachedStories(stories) {
 }
 
 /* =========================================
-   أدوات إعدادات القراءة
+   READER SETTINGS
 ========================================= */
 
 function changeReaderFont(font) {
@@ -144,7 +139,6 @@ function applyReaderSettings() {
 
 function createReaderControls() {
   const controls = document.createElement('div');
-
   controls.className = 'reader-controls';
 
   controls.innerHTML = `
@@ -171,7 +165,7 @@ function createReaderControls() {
 }
 
 /* =========================================
-   السنة
+   YEAR
 ========================================= */
 
 if ($('year')) {
@@ -179,15 +173,10 @@ if ($('year')) {
 }
 
 /* =========================================
-   تسجيل الشيخ
+   INTRO AUDIO
 ========================================= */
 
 const audio = $('introAudio');
-
-/* =========================================
-   دخول الموقع وتشغيل التسجيل
-========================================= */
-
 const splash = $('splash');
 const app = $('app');
 const enterBtn = $('enterBtn');
@@ -199,7 +188,6 @@ if (enterBtn) {
 
     window.scrollTo(0, 0);
 
-    // تشغيل تسجيل الشيخ مرة واحدة عند الدخول
     if (audio && !introPlayed) {
       introPlayed = true;
 
@@ -217,7 +205,7 @@ if (enterBtn) {
 }
 
 /* =========================================
-   تغيير اللغة
+   LANGUAGE
 ========================================= */
 
 const langBtn = $('langBtn');
@@ -250,11 +238,20 @@ if (langBtn) {
 }
 
 /* =========================================
-   تسجيل الدخول
+   AUTH ELEMENTS
 ========================================= */
 
 const loginDialog = $('loginDialog');
 const loginBtn = $('loginBtn');
+
+function showAuthMessage(message) {
+  const element = $('authMessage');
+  if (element) element.textContent = message;
+}
+
+/* =========================================
+   LOGIN WINDOW
+========================================= */
 
 function showLogin() {
   if (!loginDialog) {
@@ -269,15 +266,27 @@ function showLogin() {
       <p class="eyebrow">QESSAT MASR</p>
       <h2>${text('تسجيل الدخول', 'Login')}</h2>
 
+      <button class="outline-btn" type="button" id="googleLogin">
+        ${text('الدخول باستخدام Google', 'Continue with Google')}
+      </button>
+
+      <p style="text-align:center">
+        ${text('أو باستخدام البريد الإلكتروني', 'Or use your email')}
+      </p>
+
       <label>
         ${text('البريد الإلكتروني', 'Email')}
-        <input id="authEmail" type="email" required>
+        <input id="authEmail" type="email" required autocomplete="email">
       </label>
 
       <label>
         ${text('كلمة المرور', 'Password')}
-        <input id="authPassword" type="password" minlength="6" required>
+        <input id="authPassword" type="password" minlength="6" required autocomplete="current-password">
       </label>
+
+      <button type="button" class="outline-btn" id="forgotPassword">
+        ${text('نسيت كلمة المرور؟', 'Forgot password?')}
+      </button>
 
       <button class="gold-btn" type="submit">
         ${text('تسجيل الدخول', 'Login')}
@@ -295,39 +304,116 @@ function showLogin() {
 
   $('closeAuth').onclick = () => loginDialog.close();
 
+  /* GOOGLE LOGIN */
+
+  $('googleLogin').onclick = async () => {
+    const button = $('googleLogin');
+    button.disabled = true;
+
+    showAuthMessage(
+      text('جارٍ الاتصال بـ Google...', 'Connecting to Google...')
+    );
+
+    const { error } = await db.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+
+    if (error) {
+      showAuthMessage(
+        text('تعذر تسجيل الدخول: ', 'Login failed: ') + error.message
+      );
+      button.disabled = false;
+    }
+  };
+
+  /* REGISTER */
+
   $('registerBtn').onclick = async () => {
     const email = $('authEmail').value.trim();
     const password = $('authPassword').value;
-    const message = $('authMessage');
 
     if (!email || password.length < 6) {
-      message.textContent = text(
-        'اكتب بريدًا صحيحًا وكلمة مرور من 6 أحرف على الأقل',
-        'Enter a valid email and a password of at least 6 characters'
+      showAuthMessage(
+        text(
+          'اكتب بريدًا صحيحًا وكلمة مرور من 6 أحرف على الأقل',
+          'Enter a valid email and a password of at least 6 characters'
+        )
       );
       return;
     }
 
-    message.textContent = text('جارٍ إنشاء الحساب...', 'Creating account...');
+    showAuthMessage(
+      text('جارٍ إنشاء الحساب...', 'Creating account...')
+    );
 
-    const { error } = await db.auth.signUp({ email, password });
+    const { error } = await db.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: window.location.origin + window.location.pathname
+      }
+    });
 
-    message.textContent = error
-      ? text('خطأ: ', 'Error: ') + error.message
-      : text(
-          'تم إنشاء الحساب. راجع بريدك إذا طُلب التأكيد.',
-          'Account created. Check your email if confirmation is required.'
-        );
+    showAuthMessage(
+      error
+        ? text('خطأ: ', 'Error: ') + error.message
+        : text(
+            'تم إنشاء الحساب. راجع بريدك الإلكتروني إذا طُلب التأكيد.',
+            'Account created. Check your email if confirmation is required.'
+          )
+    );
   };
+
+  /* FORGOT PASSWORD */
+
+  $('forgotPassword').onclick = async () => {
+    const email = $('authEmail').value.trim();
+
+    if (!email) {
+      showAuthMessage(
+        text(
+          'اكتب بريدك الإلكتروني أولًا',
+          'Enter your email address first'
+        )
+      );
+      return;
+    }
+
+    showAuthMessage(
+      text('جارٍ إرسال رابط الاستعادة...', 'Sending recovery link...')
+    );
+
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+
+    showAuthMessage(
+      error
+        ? text('تعذر الإرسال: ', 'Could not send: ') + error.message
+        : text(
+            'إذا كان البريد مسجلًا، سيصلك رابط لإعادة تعيين كلمة المرور. راجع البريد الوارد والرسائل غير المرغوب فيها.',
+            'If the email is registered, a password reset link will be sent. Check your inbox and spam folder.'
+          )
+    );
+  };
+
+  /* EMAIL LOGIN */
 
   $('authForm').onsubmit = async event => {
     event.preventDefault();
 
     const email = $('authEmail').value.trim();
     const password = $('authPassword').value;
-    const message = $('authMessage');
+    const submitButton = $('authForm').querySelector('[type="submit"]');
 
-    message.textContent = text('جارٍ تسجيل الدخول...', 'Signing in...');
+    submitButton.disabled = true;
+
+    showAuthMessage(
+      text('جارٍ تسجيل الدخول...', 'Signing in...')
+    );
 
     const { data, error } = await db.auth.signInWithPassword({
       email,
@@ -335,12 +421,14 @@ function showLogin() {
     });
 
     if (error) {
-      message.textContent = text('تعذر الدخول: ', 'Login failed: ') + error.message;
+      showAuthMessage(
+        text('تعذر الدخول: ', 'Login failed: ') + error.message
+      );
+      submitButton.disabled = false;
       return;
     }
 
     currentUser = data.user;
-
     await checkAdmin();
 
     loginDialog.close();
@@ -355,7 +443,145 @@ function showLogin() {
 }
 
 /* =========================================
-   زر الحساب
+   PASSWORD RECOVERY WINDOW
+========================================= */
+
+function showPasswordUpdate() {
+  if (!loginDialog) return;
+
+  recoveryMode = true;
+
+  loginDialog.innerHTML = `
+    <form class="dialog-card" id="newPasswordForm">
+      <p class="eyebrow">QESSAT MASR</p>
+
+      <h2>
+        ${text('تعيين كلمة مرور جديدة', 'Set a New Password')}
+      </h2>
+
+      <label>
+        ${text('كلمة المرور الجديدة', 'New Password')}
+        <input
+          id="newPassword"
+          type="password"
+          minlength="6"
+          required
+          autocomplete="new-password"
+        >
+      </label>
+
+      <label>
+        ${text('تأكيد كلمة المرور', 'Confirm Password')}
+        <input
+          id="confirmNewPassword"
+          type="password"
+          minlength="6"
+          required
+          autocomplete="new-password"
+        >
+      </label>
+
+      <button class="gold-btn" type="submit">
+        ${text('حفظ كلمة المرور', 'Save Password')}
+      </button>
+
+      <p id="newPasswordMessage"></p>
+    </form>
+  `;
+
+  if (!loginDialog.open) {
+    loginDialog.showModal();
+  }
+
+  $('newPasswordForm').onsubmit = async event => {
+    event.preventDefault();
+
+    const password = $('newPassword').value;
+    const confirmPassword = $('confirmNewPassword').value;
+    const message = $('newPasswordMessage');
+    const button = $('newPasswordForm').querySelector('button[type="submit"]');
+
+    if (password.length < 6) {
+      message.textContent = text(
+        'كلمة المرور يجب أن تكون 6 أحرف على الأقل',
+        'Password must be at least 6 characters'
+      );
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      message.textContent = text(
+        'كلمتا المرور غير متطابقتين',
+        'Passwords do not match'
+      );
+      return;
+    }
+
+    button.disabled = true;
+    message.textContent = text('جارٍ الحفظ...', 'Saving...');
+
+    const { error } = await db.auth.updateUser({
+      password
+    });
+
+    if (error) {
+      message.textContent =
+        text('تعذر تغيير كلمة المرور: ', 'Update failed: ') + error.message;
+
+      button.disabled = false;
+      return;
+    }
+
+    recoveryMode = false;
+
+    await checkAdmin();
+    updateLoginButton();
+
+    loginDialog.close();
+
+    alert(
+      text(
+        'تم تغيير كلمة المرور بنجاح',
+        'Password updated successfully'
+      )
+    );
+
+    if (isAdmin) {
+      showAdminPanel();
+    }
+  };
+}
+
+/* =========================================
+   AUTH STATE LISTENER
+========================================= */
+
+db.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    setTimeout(() => showPasswordUpdate(), 0);
+    return;
+  }
+
+  if (event === 'SIGNED_OUT') {
+    currentUser = null;
+    isAdmin = false;
+    updateLoginButton();
+  }
+
+  if (event === 'SIGNED_IN' && session?.user) {
+    currentUser = session.user;
+
+    setTimeout(async () => {
+      if (!recoveryMode) {
+        await checkAdmin();
+        updateLoginButton();
+      }
+    }, 0);
+  }
+});
+
+/* =========================================
+   ACCOUNT BUTTON
 ========================================= */
 
 if (loginBtn) {
@@ -371,7 +597,7 @@ if (loginBtn) {
 }
 
 /* =========================================
-   التحقق من المدير
+   CHECK ADMIN
 ========================================= */
 
 async function checkAdmin() {
@@ -395,7 +621,7 @@ async function checkAdmin() {
 }
 
 /* =========================================
-   تحديث زر الحساب
+   UPDATE LOGIN BUTTON
 ========================================= */
 
 function updateLoginButton() {
@@ -411,7 +637,7 @@ function updateLoginButton() {
 }
 
 /* =========================================
-   قائمة المستخدم
+   USER MENU
 ========================================= */
 
 function showUserMenu() {
@@ -420,6 +646,7 @@ function showUserMenu() {
       <button class="close-btn" id="closeUser">×</button>
 
       <h2>${text('حسابك', 'Your Account')}</h2>
+
       <p id="userEmail"></p>
 
       <button class="gold-btn" id="logoutBtn">
@@ -428,7 +655,7 @@ function showUserMenu() {
     </div>
   `;
 
-  $('userEmail').textContent = currentUser.email;
+  $('userEmail').textContent = currentUser.email || '';
 
   loginDialog.showModal();
 
@@ -437,7 +664,7 @@ function showUserMenu() {
 }
 
 /* =========================================
-   تسجيل الخروج
+   LOGOUT
 ========================================= */
 
 async function logoutUser() {
@@ -460,7 +687,7 @@ async function logoutUser() {
 }
 
 /* =========================================
-   لوحة الإدارة
+   ADMIN PANEL
 ========================================= */
 
 function showAdminPanel() {
@@ -558,7 +785,7 @@ function showAdminPanel() {
 }
 
 /* =========================================
-   حفظ قصة جديدة
+   SAVE STORY
 ========================================= */
 
 async function saveStory(event) {
@@ -599,14 +826,12 @@ async function saveStory(event) {
 }
 
 /* =========================================
-   تحميل القصص المنشورة + الأوفلاين
+   LOAD STORIES + OFFLINE
 ========================================= */
 
 async function loadStories() {
-  // منع تكرار طلبات المزامنة
   if (storiesSyncing) return;
 
-  // عرض القصص المحفوظة فوراً
   const cachedStories = getCachedStories();
 
   if (cachedStories !== null) {
@@ -614,7 +839,6 @@ async function loadStories() {
     renderStories();
   }
 
-  // إذا لا يوجد إنترنت نكتفي بالنسخة المحفوظة
   if (!navigator.onLine) {
     console.log('Offline mode: cached stories displayed');
     return;
@@ -633,9 +857,7 @@ async function loadStories() {
 
     allStories = data || [];
 
-    // حفظ أحدث نسخة بعد نجاح الاتصال
     saveCachedStories(allStories);
-
     renderStories();
 
     console.log('Stories synchronized successfully');
@@ -643,7 +865,6 @@ async function loadStories() {
   } catch (error) {
     console.error('Stories synchronization failed:', error);
 
-    // الاحتفاظ بالنسخة القديمة عند فشل الاتصال
     if (cachedStories !== null) {
       allStories = cachedStories;
       renderStories();
@@ -655,7 +876,7 @@ async function loadStories() {
 }
 
 /* =========================================
-   مزامنة تلقائية عند رجوع الإنترنت
+   AUTO SYNC
 ========================================= */
 
 window.addEventListener('online', () => {
@@ -664,7 +885,7 @@ window.addEventListener('online', () => {
 });
 
 /* =========================================
-   أدوات اللغة والقصص
+   STORY LANGUAGE
 ========================================= */
 
 function storyTitle(story) {
@@ -680,7 +901,7 @@ function storyContent(story) {
 }
 
 /* =========================================
-   معالجة روابط الصور
+   IMAGE URL HANDLING
 ========================================= */
 
 function getImageCandidates(url) {
@@ -747,7 +968,7 @@ function setImageWithFallback(image, url) {
 }
 
 /* =========================================
-   المجلدات
+   FOLDERS
 ========================================= */
 
 function folderTitle(folder) {
@@ -765,7 +986,7 @@ function getFolderStories(folder) {
 }
 
 /* =========================================
-   إنشاء شاشة القصص
+   CREATE STORY EXPLORER
 ========================================= */
 
 function createExplorer() {
@@ -1000,7 +1221,7 @@ function createExplorer() {
 }
 
 /* =========================================
-   فتح مجلد
+   OPEN FOLDER
 ========================================= */
 
 function openFolder(folder) {
@@ -1020,7 +1241,7 @@ function openFolder(folder) {
 }
 
 /* =========================================
-   إغلاق شاشة القصص
+   CLOSE EXPLORER
 ========================================= */
 
 function closeExplorer() {
@@ -1032,7 +1253,7 @@ function closeExplorer() {
 }
 
 /* =========================================
-   عرض المجلد أو القصة
+   RENDER EXPLORER
 ========================================= */
 
 function renderExplorer() {
@@ -1128,19 +1349,18 @@ function renderExplorer() {
 }
 
 /* =========================================
-   فتح القصة
+   OPEN STORY
 ========================================= */
 
 function openStory(story) {
   if (!story) return;
 
   currentStory = story;
-
   renderReader();
 }
 
 /* =========================================
-   قارئ القصة
+   STORY READER
 ========================================= */
 
 function renderReader() {
@@ -1215,7 +1435,7 @@ function renderReader() {
 }
 
 /* =========================================
-   ربط مجلدات العصور
+   FOLDER NAVIGATION
 ========================================= */
 
 function setupFolderNavigation() {
@@ -1258,7 +1478,7 @@ function setupFolderNavigation() {
 }
 
 /* =========================================
-   عرض المكتبة
+   RENDER STORIES
 ========================================= */
 
 function renderStories() {
@@ -1276,7 +1496,7 @@ function renderStories() {
 }
 
 /* =========================================
-   إدارة القصص
+   ADMIN STORIES
 ========================================= */
 
 async function loadAdminStories() {
@@ -1405,12 +1625,11 @@ async function loadAdminStories() {
 }
 
 /* =========================================
-   استعادة الجلسة وبدء التطبيق
+   INITIALIZE APP
 ========================================= */
 
 async function initializeApp() {
   try {
-    // عرض القصص المحفوظة حتى قبل اكتمال الاتصال
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
@@ -1418,7 +1637,6 @@ async function initializeApp() {
       renderStories();
     }
 
-    // استعادة جلسة المستخدم عند توفر الإنترنت
     if (navigator.onLine) {
       const { data, error } = await db.auth.getUser();
 
@@ -1435,13 +1653,11 @@ async function initializeApp() {
     updateLoginButton();
     setupFolderNavigation();
 
-    // مزامنة القصص أو عرض النسخة المحفوظة
     await loadStories();
 
   } catch (error) {
     console.error('Initialization error:', error);
 
-    // محاولة الاستمرار بالنسخة المحفوظة
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
@@ -1452,7 +1668,7 @@ async function initializeApp() {
 }
 
 /* =========================================
-   زر الرجوع في الهاتف
+   PHONE BACK / ESCAPE
 ========================================= */
 
 document.addEventListener('keydown', event => {
@@ -1462,9 +1678,9 @@ document.addEventListener('keydown', event => {
 });
 
 /* =========================================
-   تشغيل التطبيق
+   START APP
 ========================================= */
 
 initializeApp();
 
-console.log('Qessat Masr - Online and Offline Ready');
+console.log('Qessat Masr - Google Auth + Password Recovery Ready');
