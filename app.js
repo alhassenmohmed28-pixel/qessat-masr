@@ -1467,4 +1467,390 @@ document.addEventListener('keydown', event => {
 
 initializeApp();
 
+/* =========================================
+   QESSAT MASR AI ASSISTANT
+   Black Pyramid + Papyrus Chat
+========================================= */
+
+(function setupQessatAssistant() {
+  if (document.getElementById('qessatAssistantRoot')) return;
+
+  const style = document.createElement('style');
+  style.id = 'qessatAssistantStyle';
+
+  style.textContent = `
+    #qessatAssistantRoot {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      z-index: 100000;
+      direction: rtl;
+      font-family: 'Cairo', sans-serif;
+    }
+
+    #qessatAssistantButton {
+      width: 66px;
+      height: 66px;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      filter: drop-shadow(0 5px 10px rgba(0,0,0,.55));
+      transition: transform .2s ease;
+    }
+
+    #qessatAssistantButton:hover {
+      transform: translateY(-4px) scale(1.04);
+    }
+
+    #qessatAssistantButton svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #qessatAssistantWindow {
+      position: absolute;
+      right: 0;
+      bottom: 82px;
+      width: min(355px, calc(100vw - 30px));
+      height: min(520px, calc(100dvh - 130px));
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      border: 2px solid #a98543;
+      border-radius: 17px;
+      background:
+        radial-gradient(ellipse at 20% 15%, rgba(255,255,255,.22), transparent 45%),
+        repeating-linear-gradient(12deg, rgba(100,65,25,.035) 0 2px, transparent 2px 7px),
+        #dfc99a;
+      box-shadow: 0 12px 45px rgba(0,0,0,.55);
+      color: #21180d;
+    }
+
+    #qessatAssistantWindow.open {
+      display: flex;
+      animation: qessatAssistantIn .2s ease;
+    }
+
+    @keyframes qessatAssistantIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #qessatAssistantHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px;
+      color: #f3e4bd;
+      background: #17130d;
+      border-bottom: 2px solid #b99755;
+    }
+
+    #qessatAssistantHeader strong {
+      font-size: 15px;
+    }
+
+    #qessatAssistantHeader small {
+      display: block;
+      color: #d5b875;
+      font-size: 11px;
+      margin-top: 3px;
+    }
+
+    #qessatAssistantClose {
+      width: 34px;
+      height: 34px;
+      border: 1px solid #b99755;
+      border-radius: 9px;
+      background: transparent;
+      color: #f5e6c3;
+      font-size: 23px;
+      cursor: pointer;
+    }
+
+    #qessatAssistantMessages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .qessat-assistant-message {
+      max-width: 88%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      line-height: 1.8;
+      font-size: 13px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .qessat-assistant-message.bot {
+      align-self: flex-start;
+      background: rgba(255,248,225,.75);
+      border: 1px solid rgba(112,77,34,.25);
+    }
+
+    .qessat-assistant-message.user {
+      align-self: flex-end;
+      background: #292015;
+      color: #f5e8ca;
+    }
+
+    #qessatAssistantSuggestions {
+      display: flex;
+      gap: 7px;
+      padding: 0 11px 10px;
+      overflow-x: auto;
+    }
+
+    #qessatAssistantSuggestions button {
+      flex: 0 0 auto;
+      border: 1px solid #92703b;
+      border-radius: 20px;
+      padding: 7px 10px;
+      background: rgba(255,248,225,.65);
+      color: #382714;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    #qessatAssistantForm {
+      display: flex;
+      gap: 7px;
+      padding: 10px;
+      background: rgba(111,78,35,.12);
+      border-top: 1px solid rgba(112,77,34,.3);
+    }
+
+    #qessatAssistantInput {
+      min-width: 0;
+      flex: 1;
+      border: 1px solid #9b7b48;
+      border-radius: 10px;
+      padding: 10px;
+      background: #f2e4c4;
+      color: #21180d;
+      font: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+
+    #qessatAssistantSend {
+      border: 0;
+      border-radius: 10px;
+      padding: 0 15px;
+      background: #17130d;
+      color: #e9ca83;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    #qessatAssistantSend:disabled {
+      opacity: .5;
+      cursor: wait;
+    }
+
+    @media(max-width: 420px) {
+      #qessatAssistantRoot {
+        right: 13px;
+        bottom: 16px;
+      }
+
+      #qessatAssistantButton {
+        width: 60px;
+        height: 60px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const root = document.createElement('div');
+  root.id = 'qessatAssistantRoot';
+
+  root.innerHTML = `
+    <section id="qessatAssistantWindow" aria-label="Qessat Masr Assistant">
+      <header id="qessatAssistantHeader">
+        <div>
+          <strong>مساعد قصة عن مصر</strong>
+          <small id="qessatAssistantMode">رفيق رحلتك في التاريخ</small>
+        </div>
+        <button id="qessatAssistantClose" type="button" aria-label="إغلاق">×</button>
+      </header>
+
+      <div id="qessatAssistantMessages" aria-live="polite">
+        <div class="qessat-assistant-message bot">
+          أهلاً بك في مساعد قصة عن مصر 📜
+          اسألني عن تاريخ مصر وحضارتها وقصصها.
+        </div>
+      </div>
+
+      <div id="qessatAssistantSuggestions">
+        <button type="button" data-question="احكي لي عن مصر القديمة">مصر القديمة</button>
+        <button type="button" data-question="احكي لي عن تاريخ مصر الإسلامية">مصر الإسلامية</button>
+        <button type="button" data-question="لخص لي قصة من التطبيق">تلخيص قصة</button>
+      </div>
+
+      <form id="qessatAssistantForm">
+        <input
+          id="qessatAssistantInput"
+          type="text"
+          placeholder="اكتب سؤالك هنا..."
+          autocomplete="off"
+          required
+        >
+        <button id="qessatAssistantSend" type="submit">إرسال</button>
+      </form>
+    </section>
+
+    <button
+      id="qessatAssistantButton"
+      type="button"
+      aria-label="افتح مساعد قصة عن مصر"
+      aria-expanded="false"
+    >
+      <svg viewBox="0 0 100 100" role="img" aria-label="هرم أسود">
+        <path d="M50 7 L94 88 L6 88 Z"
+          fill="#080807" stroke="#c7a45c" stroke-width="3.5"
+          stroke-linejoin="round"/>
+        <path d="M50 7 L50 88 L6 88 Z"
+          fill="#17140f" opacity=".9"/>
+        <path d="M50 7 L50 88 L94 88 Z"
+          fill="#050505" opacity=".95"/>
+        <path d="M50 22 L50 78"
+          stroke="#b99755" stroke-width="1.5" opacity=".8"/>
+        <path d="M24 75 L76 75"
+          stroke="#b99755" stroke-width="1.5" opacity=".8"/>
+        <path d="M50 7 L50 22"
+          stroke="#f0d18a" stroke-width="2"/>
+        <circle cx="50" cy="51" r="5"
+          fill="#d7b66e" stroke="#f5dfaa" stroke-width="1"/>
+      </svg>
+    </button>
+  `;
+
+  document.body.appendChild(root);
+
+  const windowBox = document.getElementById('qessatAssistantWindow');
+  const toggleButton = document.getElementById('qessatAssistantButton');
+  const closeButton = document.getElementById('qessatAssistantClose');
+  const messages = document.getElementById('qessatAssistantMessages');
+  const form = document.getElementById('qessatAssistantForm');
+  const input = document.getElementById('qessatAssistantInput');
+  const sendButton = document.getElementById('qessatAssistantSend');
+  const modeLabel = document.getElementById('qessatAssistantMode');
+
+  function addAssistantMessage(message, sender) {
+    const item = document.createElement('div');
+    item.className = 'qessat-assistant-message ' + sender;
+    item.textContent = message;
+    messages.appendChild(item);
+    messages.scrollTop = messages.scrollHeight;
+    return item;
+  }
+
+  function refreshAssistantMode() {
+    const adminMode = !!(currentUser && isAdmin);
+
+    modeLabel.textContent = adminMode
+      ? 'وضع المدير'
+      : 'وضع الزائر';
+  }
+
+  function toggleAssistant(forceOpen) {
+    const shouldOpen = typeof forceOpen === 'boolean'
+      ? forceOpen
+      : !windowBox.classList.contains('open');
+
+    windowBox.classList.toggle('open', shouldOpen);
+    toggleButton.setAttribute('aria-expanded', String(shouldOpen));
+
+    if (shouldOpen) {
+      refreshAssistantMode();
+      input.focus();
+    }
+  }
+
+  toggleButton.addEventListener('click', () => toggleAssistant());
+  closeButton.addEventListener('click', () => toggleAssistant(false));
+
+  document.querySelectorAll(
+    '#qessatAssistantSuggestions button'
+  ).forEach(button => {
+    button.addEventListener('click', () => {
+      input.value = button.dataset.question || '';
+      input.focus();
+    });
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const message = input.value.trim();
+    if (!message) return;
+
+    addAssistantMessage(message, 'user');
+    input.value = '';
+    sendButton.disabled = true;
+
+    const waiting = addAssistantMessage('جارٍ تجهيز الرد...', 'bot');
+
+    try {
+      const adminMode = !!(currentUser && isAdmin);
+
+      const { data, error } = await db.functions.invoke(
+        'swift-responder',
+        {
+          body: {
+            message,
+            mode: adminMode ? 'admin' : 'visitor',
+            language: lang
+          }
+        }
+      );
+
+      if (error) throw error;
+
+      const reply =
+        data?.reply ||
+        data?.answer ||
+        data?.message ||
+        data?.content;
+
+      waiting.textContent = typeof reply === 'string' && reply.trim()
+        ? reply
+        : 'وصل رد من الخادم، لكن تنسيق الرد غير معروف. نحتاج ضبط دالة المساعد.';
+
+    } catch (error) {
+      console.error('Qessat assistant error:', error);
+
+      waiting.textContent =
+        'المساعد لم يتم ربطه بالخادم بشكل كامل حتى الآن. واجهة المحادثة جاهزة، لكن نحتاج إعداد الدالة swift-responder واختبارها قبل تشغيل الردود.';
+    } finally {
+      sendButton.disabled = false;
+      input.focus();
+    }
+  });
+
+  refreshAssistantMode();
+
+  if (typeof updateLoginButton === 'function') {
+    const originalUpdateLoginButton = updateLoginButton;
+
+    window.updateLoginButton = function () {
+      originalUpdateLoginButton();
+      refreshAssistantMode();
+    };
+  }
+
+  console.log('Qessat Masr Assistant interface ready');
+})();
+
 console.log('Qessat Masr - Online and Offline Ready');
