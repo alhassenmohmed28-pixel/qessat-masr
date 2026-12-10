@@ -4,6 +4,7 @@
    Complete App + Offline Stories Cache
    Supabase + Auth + Admin + Stories
    Reading Fonts + Automatic Sync
+   Floating Pyramid Assistant
 ========================================= */
 
 const SUPABASE_URL = 'https://bhudyegwlztfslhkbdjf.supabase.co';
@@ -1462,9 +1463,275 @@ document.addEventListener('keydown', event => {
 });
 
 /* =========================================
+   مساعد قصة عن مصر - الزر العائم
+========================================= */
+
+function createPyramidAssistant() {
+  if ($('qessatAssistantButton')) return;
+
+  const style = document.createElement('style');
+
+  style.id = 'qessatAssistantStyle';
+
+  style.textContent = `
+    #qessatAssistantButton {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 2px solid #d5b36c;
+      background: linear-gradient(145deg,#302719,#17130d);
+      color: #e6c681;
+      font-size: 30px;
+      cursor: pointer;
+      z-index: 100001;
+      box-shadow: 0 5px 22px #0009;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qessatAssistantWindow {
+      position: fixed;
+      right: 15px;
+      bottom: 95px;
+      width: min(340px, calc(100vw - 30px));
+      height: 440px;
+      max-height: 65vh;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      background: #17130d;
+      color: #f5ead1;
+      border: 1px solid #b99755;
+      border-radius: 18px;
+      z-index: 100002;
+      box-shadow: 0 8px 35px #000b;
+      direction: rtl;
+    }
+
+    #qessatAssistantWindow.open {
+      display: flex;
+    }
+
+    .qa-header {
+      background: #262016;
+      padding: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #80683d;
+    }
+
+    .qa-header strong {
+      color: #e6c681;
+    }
+
+    .qa-close {
+      background: transparent;
+      border: 0;
+      color: #e6c681;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    #qaMessages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px;
+    }
+
+    .qa-message {
+      padding: 11px 13px;
+      margin: 8px 0;
+      border-radius: 12px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+    }
+
+    .qa-bot {
+      background: #302719;
+      border: 1px solid #80683d;
+      margin-left: 22px;
+    }
+
+    .qa-user {
+      background: #514125;
+      margin-right: 22px;
+    }
+
+    .qa-input-area {
+      display: flex;
+      gap: 7px;
+      padding: 10px;
+      border-top: 1px solid #80683d;
+    }
+
+    #qaInput {
+      flex: 1;
+      min-width: 0;
+      background: #262016;
+      color: white;
+      border: 1px solid #80683d;
+      border-radius: 10px;
+      padding: 11px;
+      outline: none;
+    }
+
+    #qaSend {
+      background: #b99755;
+      color: #17130d;
+      border: 0;
+      border-radius: 10px;
+      padding: 0 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    @media(max-width: 400px) {
+      #qessatAssistantButton {
+        right: 14px;
+        bottom: 18px;
+      }
+
+      #qessatAssistantWindow {
+        right: 10px;
+        bottom: 88px;
+        width: calc(100vw - 20px);
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const button = document.createElement('button');
+
+  button.id = 'qessatAssistantButton';
+  button.type = 'button';
+  button.textContent = '𓂀';
+  button.title = 'مساعد قصة عن مصر';
+  button.setAttribute('aria-label', 'فتح مساعد قصة عن مصر');
+
+  const panel = document.createElement('section');
+
+  panel.id = 'qessatAssistantWindow';
+
+  panel.innerHTML = `
+    <div class="qa-header">
+      <strong>𓂀 مساعد قصة عن مصر</strong>
+      <button class="qa-close" id="qaClose" type="button">×</button>
+    </div>
+
+    <div id="qaMessages">
+      <div class="qa-message qa-bot">
+        أهلاً بك في قصة عن مصر!
+        اسألني عن قصة أو شخصية أو عصر تاريخي موجود في مكتبة التطبيق.
+      </div>
+    </div>
+
+    <form class="qa-input-area" id="qaForm">
+      <input
+        id="qaInput"
+        placeholder="اكتب سؤالك هنا..."
+        autocomplete="off"
+      >
+      <button id="qaSend" type="submit">إرسال</button>
+    </form>
+  `;
+
+  document.body.append(button, panel);
+
+  const messages = $('qaMessages');
+  const input = $('qaInput');
+
+  button.addEventListener('click', () => {
+    panel.classList.toggle('open');
+
+    if (panel.classList.contains('open')) {
+      input.focus();
+    }
+  });
+
+  $('qaClose').addEventListener('click', () => {
+    panel.classList.remove('open');
+  });
+
+  function addMessage(content, type) {
+    const message = document.createElement('div');
+
+    message.className = 'qa-message ' +
+      (type === 'user' ? 'qa-user' : 'qa-bot');
+
+    message.textContent = content;
+
+    messages.appendChild(message);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function searchAssistantStories(question) {
+    const query = question.toLowerCase().trim();
+
+    const results = allStories.filter(story => {
+      const searchable = [
+        story.title_ar,
+        story.title_en,
+        story.content_ar,
+        story.content_en,
+        story.category
+      ].join(' ').toLowerCase();
+
+      return searchable.includes(query);
+    });
+
+    if (!results.length) {
+      return text(
+        'لم أجد نتيجة مطابقة في القصص المنشورة بالمكتبة حالياً.\n\nأنا حالياً مساعد بحث داخل التطبيق، ولست متصلاً بمحرك ذكاء اصطناعي خارجي.',
+        'I could not find a matching published story in the library.\n\nI currently search the app library and am not connected to an external AI model.'
+      );
+    }
+
+    return results.slice(0, 3).map((story, index) => {
+      const title = storyTitle(story);
+      const content = storyContent(story);
+
+      const preview = content.length > 350
+        ? content.slice(0, 350) + '...'
+        : content;
+
+      return `${index + 1}. ${title}\n\n${preview}`;
+    }).join('\n\n──────────\n\n');
+  }
+
+  $('qaForm').addEventListener('submit', event => {
+    event.preventDefault();
+
+    const question = input.value.trim();
+
+    if (!question) return;
+
+    addMessage(question, 'user');
+
+    input.value = '';
+
+    const answer = searchAssistantStories(question);
+
+    addMessage(answer, 'bot');
+  });
+}
+
+/* =========================================
    تشغيل التطبيق
 ========================================= */
 
 initializeApp();
 
-console.log('Qessat Masr - Online and Offline Ready');
+/* إنشاء المساعد العائم */
+createPyramidAssistant();
+
+console.log(
+  'Qessat Masr - Online, Offline and Assistant Demo Ready'
+);
