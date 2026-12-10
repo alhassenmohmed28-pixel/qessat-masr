@@ -4,6 +4,7 @@
    Complete App + Offline Stories Cache
    Supabase + Auth + Admin + Stories
    Reading Fonts + Automatic Sync
+   + Pyramid Assistant Demo
 ========================================= */
 
 const SUPABASE_URL = 'https://bhudyegwlztfslhkbdjf.supabase.co';
@@ -19,15 +20,11 @@ let currentFolder = null;
 let currentStory = null;
 let explorerOpen = false;
 
-/* إعدادات القراءة */
 let readerFont = localStorage.getItem('readerFont') || 'Cairo';
 let readerFontSize = Number(localStorage.getItem('readerFontSize')) || 20;
 
-/* إعدادات التخزين الأوفلاين */
 const STORIES_CACHE_KEY = 'qessat_masr_stories_v1';
 let storiesSyncing = false;
-
-/* منع تكرار تشغيل تسجيل الشيخ */
 let introPlayed = false;
 
 const READER_FONTS = [
@@ -71,13 +68,10 @@ function text(ar, en) {
 function getCachedStories() {
   try {
     const saved = localStorage.getItem(STORIES_CACHE_KEY);
-
     if (!saved) return null;
 
     const stories = JSON.parse(saved);
-
     return Array.isArray(stories) ? stories : null;
-
   } catch (error) {
     console.warn('Offline cache read error:', error);
     return null;
@@ -86,13 +80,8 @@ function getCachedStories() {
 
 function saveCachedStories(stories) {
   try {
-    localStorage.setItem(
-      STORIES_CACHE_KEY,
-      JSON.stringify(stories)
-    );
-
+    localStorage.setItem(STORIES_CACHE_KEY, JSON.stringify(stories));
     return true;
-
   } catch (error) {
     console.warn('Offline cache save error:', error);
     return false;
@@ -100,7 +89,7 @@ function saveCachedStories(stories) {
 }
 
 /* =========================================
-   أدوات إعدادات القراءة
+   إعدادات القراءة
 ========================================= */
 
 function changeReaderFont(font) {
@@ -112,11 +101,7 @@ function changeReaderFont(font) {
 }
 
 function changeReaderFontSize(amount) {
-  readerFontSize = Math.max(
-    16,
-    Math.min(32, readerFontSize + amount)
-  );
-
+  readerFontSize = Math.max(16, Math.min(32, readerFontSize + amount));
   localStorage.setItem('readerFontSize', readerFontSize);
   applyReaderSettings();
 }
@@ -130,36 +115,25 @@ function applyReaderSettings() {
   }
 
   const sizeLabel = $('readerSizeLabel');
-
-  if (sizeLabel) {
-    sizeLabel.textContent = `${readerFontSize}px`;
-  }
+  if (sizeLabel) sizeLabel.textContent = `${readerFontSize}px`;
 
   const fontSelect = $('readerFontSelect');
-
-  if (fontSelect) {
-    fontSelect.value = readerFont;
-  }
+  if (fontSelect) fontSelect.value = readerFont;
 }
 
 function createReaderControls() {
   const controls = document.createElement('div');
-
   controls.className = 'reader-controls';
 
   controls.innerHTML = `
     <div class="reader-font-control">
-      <label for="readerFontSelect">
-        ${text('نوع الخط', 'Font')}
-      </label>
-
+      <label for="readerFontSelect">${text('نوع الخط', 'Font')}</label>
       <select id="readerFontSelect">
         <option value="Cairo">كايرو</option>
         <option value="Amiri">أميري</option>
         <option value="Tajawal">تجوّل</option>
       </select>
     </div>
-
     <div class="reader-size-control">
       <button type="button" id="readerDecrease">−</button>
       <span id="readerSizeLabel"></span>
@@ -183,11 +157,6 @@ if ($('year')) {
 ========================================= */
 
 const audio = $('introAudio');
-
-/* =========================================
-   دخول الموقع وتشغيل التسجيل
-========================================= */
-
 const splash = $('splash');
 const app = $('app');
 const enterBtn = $('enterBtn');
@@ -196,10 +165,8 @@ if (enterBtn) {
   enterBtn.addEventListener('click', async () => {
     splash?.classList.add('hidden');
     app?.classList.remove('hidden');
-
     window.scrollTo(0, 0);
 
-    // تشغيل تسجيل الشيخ مرة واحدة عند الدخول
     if (audio && !introPlayed) {
       introPlayed = true;
 
@@ -237,9 +204,8 @@ function updateLanguage() {
 
   updateLoginButton();
 
-  if (explorerOpen) {
-    renderExplorer();
-  }
+  if (explorerOpen) renderExplorer();
+  updateAssistantLanguage();
 }
 
 if (langBtn) {
@@ -265,7 +231,6 @@ function showLogin() {
   loginDialog.innerHTML = `
     <form class="dialog-card" id="authForm">
       <button type="button" class="close-btn" id="closeAuth">×</button>
-
       <p class="eyebrow">QESSAT MASR</p>
       <h2>${text('تسجيل الدخول', 'Login')}</h2>
 
@@ -292,7 +257,6 @@ function showLogin() {
   `;
 
   loginDialog.showModal();
-
   $('closeAuth').onclick = () => loginDialog.close();
 
   $('registerBtn').onclick = async () => {
@@ -340,7 +304,6 @@ function showLogin() {
     }
 
     currentUser = data.user;
-
     await checkAdmin();
 
     loginDialog.close();
@@ -418,10 +381,8 @@ function showUserMenu() {
   loginDialog.innerHTML = `
     <div class="dialog-card">
       <button class="close-btn" id="closeUser">×</button>
-
       <h2>${text('حسابك', 'Your Account')}</h2>
       <p id="userEmail"></p>
-
       <button class="gold-btn" id="logoutBtn">
         ${text('تسجيل الخروج', 'Log out')}
       </button>
@@ -429,7 +390,6 @@ function showUserMenu() {
   `;
 
   $('userEmail').textContent = currentUser.email;
-
   loginDialog.showModal();
 
   $('closeUser').onclick = () => loginDialog.close();
@@ -452,7 +412,6 @@ async function logoutUser() {
   isAdmin = false;
 
   updateLoginButton();
-
   loginDialog?.close();
   $('adminPanel')?.remove();
 
@@ -534,7 +493,6 @@ function showAdminPanel() {
     </form>
 
     <h3>${text('إدارة القصص', 'Manage Stories')}</h3>
-
     <div id="adminStories">
       ${text('جارٍ تحميل القصص...', 'Loading stories...')}
     </div>
@@ -553,7 +511,6 @@ function showAdminPanel() {
   $('refreshStories').onclick = loadAdminStories;
 
   panel.scrollIntoView({ behavior: 'smooth' });
-
   loadAdminStories();
 }
 
@@ -570,7 +527,6 @@ async function saveStory(event) {
   }
 
   const message = $('storyMessage');
-
   message.textContent = text('جارٍ حفظ القصة...', 'Saving story...');
 
   const story = {
@@ -591,7 +547,6 @@ async function saveStory(event) {
   }
 
   message.textContent = text('تم حفظ القصة بنجاح', 'Story saved successfully');
-
   $('storyForm').reset();
 
   await loadAdminStories();
@@ -603,10 +558,8 @@ async function saveStory(event) {
 ========================================= */
 
 async function loadStories() {
-  // منع تكرار طلبات المزامنة
   if (storiesSyncing) return;
 
-  // عرض القصص المحفوظة فوراً
   const cachedStories = getCachedStories();
 
   if (cachedStories !== null) {
@@ -614,7 +567,6 @@ async function loadStories() {
     renderStories();
   }
 
-  // إذا لا يوجد إنترنت نكتفي بالنسخة المحفوظة
   if (!navigator.onLine) {
     console.log('Offline mode: cached stories displayed');
     return;
@@ -632,10 +584,7 @@ async function loadStories() {
     if (error) throw error;
 
     allStories = data || [];
-
-    // حفظ أحدث نسخة بعد نجاح الاتصال
     saveCachedStories(allStories);
-
     renderStories();
 
     console.log('Stories synchronized successfully');
@@ -643,7 +592,6 @@ async function loadStories() {
   } catch (error) {
     console.error('Stories synchronization failed:', error);
 
-    // الاحتفاظ بالنسخة القديمة عند فشل الاتصال
     if (cachedStories !== null) {
       allStories = cachedStories;
       renderStories();
@@ -698,7 +646,6 @@ function getImageCandidates(url) {
       host === 'drive.usercontent.google.com'
     ) {
       const pathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/i);
-
       const fileId = pathMatch
         ? pathMatch[1]
         : parsed.searchParams.get('id');
@@ -714,7 +661,6 @@ function getImageCandidates(url) {
         ];
       }
     }
-
   } catch (error) {
     console.warn('Image URL could not be parsed:', error);
   }
@@ -786,9 +732,7 @@ function createExplorer() {
       font-family: inherit;
     }
 
-    #storyExplorer.active {
-      display: block;
-    }
+    #storyExplorer.active { display: block; }
 
     #storyExplorer .explorer-header {
       position: sticky;
@@ -852,9 +796,7 @@ function createExplorer() {
       background: #302719;
     }
 
-    #storyExplorer .explorer-story-info {
-      padding: 15px;
-    }
+    #storyExplorer .explorer-story-info { padding: 15px; }
 
     #storyExplorer .explorer-story-info h3 {
       color: #e6c681;
@@ -914,9 +856,7 @@ function createExplorer() {
       gap: 10px;
     }
 
-    #storyExplorer .reader-font-control label {
-      color: #e6c681;
-    }
+    #storyExplorer .reader-font-control label { color: #e6c681; }
 
     #storyExplorer .reader-font-control select {
       background: #17130d;
@@ -966,23 +906,15 @@ function createExplorer() {
       line-height: 2;
     }
 
-    #eras .era-grid .era-card {
-      cursor: pointer;
-    }
+    #eras .era-grid .era-card { cursor: pointer; }
 
     @media(max-width:600px) {
       #storyExplorer .explorer-content,
-      #storyExplorer .explorer-reader {
-        padding: 15px;
-      }
+      #storyExplorer .explorer-reader { padding: 15px; }
 
-      #storyExplorer .reader-cover {
-        max-height: 300px;
-      }
+      #storyExplorer .reader-cover { max-height: 300px; }
 
-      #storyExplorer .reader-controls {
-        align-items: stretch;
-      }
+      #storyExplorer .reader-controls { align-items: stretch; }
 
       #storyExplorer .reader-font-control {
         justify-content: space-between;
@@ -1011,23 +943,16 @@ function openFolder(folder) {
   explorerOpen = true;
 
   createExplorer();
-
   $('storyExplorer').classList.add('active');
-
   renderExplorer();
 
   window.scrollTo(0, 0);
 }
 
-/* =========================================
-   إغلاق شاشة القصص
-========================================= */
-
 function closeExplorer() {
   explorerOpen = false;
   currentFolder = null;
   currentStory = null;
-
   $('storyExplorer')?.classList.remove('active');
 }
 
@@ -1037,7 +962,6 @@ function closeExplorer() {
 
 function renderExplorer() {
   const explorer = $('storyExplorer');
-
   if (!explorer || !currentFolder) return;
 
   explorer.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -1054,10 +978,8 @@ function renderExplorer() {
       <button class="explorer-back" id="explorerBack">
         ${text('← رجوع', '← Back')}
       </button>
-
       <h2 class="explorer-title">${folderTitle(currentFolder)}</h2>
     </div>
-
     <div class="explorer-content">
       <div class="explorer-story-list" id="explorerStoryList"></div>
     </div>
@@ -1071,12 +993,10 @@ function renderExplorer() {
     list.innerHTML = `
       <div class="explorer-empty">
         <div style="font-size:45px">📜</div>
-        <h3>
-          ${text(
-            'لا توجد قصص في هذا المجلد حتى الآن',
-            'No stories in this folder yet'
-          )}
-        </h3>
+        <h3>${text(
+          'لا توجد قصص في هذا المجلد حتى الآن',
+          'No stories in this folder yet'
+        )}</h3>
       </div>
     `;
     return;
@@ -1092,9 +1012,7 @@ function renderExplorer() {
       const image = document.createElement('img');
       image.alt = storyTitle(story);
       image.loading = 'lazy';
-
       setImageWithFallback(image, story.cover_image);
-
       card.appendChild(image);
     }
 
@@ -1133,9 +1051,7 @@ function renderExplorer() {
 
 function openStory(story) {
   if (!story) return;
-
   currentStory = story;
-
   renderReader();
 }
 
@@ -1145,7 +1061,6 @@ function openStory(story) {
 
 function renderReader() {
   const explorer = $('storyExplorer');
-
   if (!explorer || !currentStory) return;
 
   explorer.innerHTML = `
@@ -1153,12 +1068,8 @@ function renderReader() {
       <button class="explorer-back" id="readerBack">
         ${text('← رجوع للقصص', '← Back to stories')}
       </button>
-
-      <h2 class="explorer-title">
-        ${text('قراءة القصة', 'Read Story')}
-      </h2>
+      <h2 class="explorer-title">${text('قراءة القصة', 'Read Story')}</h2>
     </div>
-
     <article class="explorer-reader" id="readerContent"></article>
   `;
 
@@ -1174,9 +1085,7 @@ function renderReader() {
     const image = document.createElement('img');
     image.className = 'reader-cover';
     image.alt = storyTitle(story);
-
     setImageWithFallback(image, story.cover_image);
-
     reader.appendChild(image);
   }
 
@@ -1201,16 +1110,10 @@ function renderReader() {
     changeReaderFont(event.target.value);
   };
 
-  $('readerIncrease').onclick = () => {
-    changeReaderFontSize(2);
-  };
-
-  $('readerDecrease').onclick = () => {
-    changeReaderFontSize(-2);
-  };
+  $('readerIncrease').onclick = () => changeReaderFontSize(2);
+  $('readerDecrease').onclick = () => changeReaderFontSize(-2);
 
   applyReaderSettings();
-
   explorer.scrollTop = 0;
 }
 
@@ -1221,26 +1124,21 @@ function renderReader() {
 function setupFolderNavigation() {
   const eraGrid = document.querySelector('#eras .era-grid');
 
-  if (!eraGrid || eraGrid.dataset.navigationReady === 'true') {
-    return;
-  }
+  if (!eraGrid || eraGrid.dataset.navigationReady === 'true') return;
 
   eraGrid.dataset.navigationReady = 'true';
 
   eraGrid.addEventListener('click', event => {
     const card = event.target.closest('.era-card');
-
     if (!card || !eraGrid.contains(card)) return;
 
     const cards = Array.from(eraGrid.children)
       .filter(element => element.classList.contains('era-card'));
 
     const index = cards.indexOf(card);
-
     if (index === -1 || !FOLDERS[index]) return;
 
     event.preventDefault();
-
     openFolder(FOLDERS[index]);
   });
 
@@ -1250,7 +1148,6 @@ function setupFolderNavigation() {
 
     card.addEventListener('keydown', event => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
-
       event.preventDefault();
       card.click();
     });
@@ -1264,9 +1161,7 @@ function setupFolderNavigation() {
 function renderStories() {
   const latest = document.querySelector('.latest');
 
-  if (latest) {
-    latest.style.display = 'none';
-  }
+  if (latest) latest.style.display = 'none';
 
   document.querySelectorAll(
     '#eras .era-grid .folder-stories'
@@ -1283,7 +1178,6 @@ async function loadAdminStories() {
   if (!isAdmin) return;
 
   const container = $('adminStories');
-
   if (!container) return;
 
   container.textContent = text(
@@ -1305,10 +1199,7 @@ async function loadAdminStories() {
   container.innerHTML = '';
 
   if (!data || data.length === 0) {
-    container.textContent = text(
-      'لا توجد قصص حتى الآن',
-      'No stories yet'
-    );
+    container.textContent = text('لا توجد قصص حتى الآن', 'No stories yet');
     return;
   }
 
@@ -1371,9 +1262,7 @@ async function loadAdminStories() {
       if (!confirm(text(
         'هل تريد حذف القصة نهائيًا؟',
         'Do you want to permanently delete this story?'
-      ))) {
-        return;
-      }
+      ))) return;
 
       const { error: deleteError } = await db
         .from('stories')
@@ -1392,15 +1281,371 @@ async function loadAdminStories() {
       await loadStories();
     };
 
-    item.append(
-      title,
-      status,
-      category,
-      publishButton,
-      deleteButton
+    item.append(title, status, category, publishButton, deleteButton);
+    container.appendChild(item);
+  });
+}
+
+/* =========================================
+   المساعد الهرمي - تصميم النافذة
+========================================= */
+
+function createPyramidAssistant() {
+  if ($('qessatAssistant')) return;
+
+  const style = document.createElement('style');
+  style.id = 'qessatAssistantStyle';
+
+  style.textContent = `
+    #qessatAssistantButton {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 2px solid #d6ad55;
+      background: linear-gradient(145deg,#1b3150,#0c1728);
+      color: #f5d58b;
+      font-size: 29px;
+      z-index: 99998;
+      box-shadow: 0 4px 22px #0009;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qessatAssistantButton:active {
+      transform: scale(.95);
+    }
+
+    #qessatAssistantWindow {
+      position: fixed;
+      right: 14px;
+      bottom: 96px;
+      width: min(350px,calc(100vw - 28px));
+      height: min(490px,70vh);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #bd9549;
+      border-radius: 19px;
+      background: #101827;
+      color: #f5ead1;
+      z-index: 99999;
+      box-shadow: 0 8px 35px #000b;
+      font-family: Arial,sans-serif;
+    }
+
+    #qessatAssistantWindow.open {
+      display: flex;
+    }
+
+    #qaHeader {
+      padding: 15px;
+      background: #172943;
+      border-bottom: 1px solid #9b793e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #qaHeader strong {
+      color: #edca7c;
+      font-size: 16px;
+    }
+
+    #qaClose {
+      background: transparent;
+      color: #fff;
+      border: 0;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    #qaMessages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .qaBubble {
+      padding: 11px 13px;
+      border-radius: 13px;
+      line-height: 1.7;
+      font-size: 14px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-width: 92%;
+    }
+
+    .qaBot {
+      background: #1d3048;
+      align-self: flex-start;
+    }
+
+    .qaUser {
+      background: #70552c;
+      align-self: flex-end;
+    }
+
+    #qaForm {
+      display: flex;
+      gap: 7px;
+      padding: 10px;
+      border-top: 1px solid #65502f;
+    }
+
+    #qaInput {
+      flex: 1;
+      min-width: 0;
+      border-radius: 20px;
+      border: 1px solid #8b713f;
+      padding: 11px;
+      background: #0b1422;
+      color: white;
+      outline: none;
+    }
+
+    #qaSend {
+      border: 0;
+      border-radius: 50%;
+      width: 43px;
+      min-width: 43px;
+      background: #c49a4a;
+      color: #111;
+      font-size: 19px;
+      cursor: pointer;
+    }
+
+    #qaIntro {
+      color: #d8c59f;
+      font-size: 12px;
+      text-align: center;
+      padding: 0 12px 8px;
+    }
+
+    @media(max-width:420px) {
+      #qessatAssistantButton {
+        right: 14px;
+        bottom: 18px;
+      }
+
+      #qessatAssistantWindow {
+        right: 10px;
+        bottom: 90px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const root = document.createElement('div');
+  root.id = 'qessatAssistant';
+
+  root.innerHTML = `
+    <button
+      id="qessatAssistantButton"
+      type="button"
+      aria-label="Open Qessat Masr Assistant"
+      title="Qessat Masr Assistant"
+    >𓂀</button>
+
+    <section
+      id="qessatAssistantWindow"
+      aria-label="Qessat Masr Assistant"
+    >
+      <header id="qaHeader">
+        <strong id="qaTitle">𓂀 مساعد قصة عن مصر</strong>
+        <button id="qaClose" type="button" aria-label="Close">×</button>
+      </header>
+
+      <div id="qaMessages" aria-live="polite">
+        <div class="qaBubble qaBot" id="qaWelcome">
+          أهلًا بك في مساعد قصة عن مصر!
+          اسألني عن موضوع موجود في قصص المكتبة، وسأبحث لك فيه.
+        </div>
+      </div>
+
+      <div id="qaIntro">
+        مساعد تجريبي يبحث داخل القصص المنشورة
+      </div>
+
+      <form id="qaForm">
+        <input
+          id="qaInput"
+          type="text"
+          placeholder="اكتب سؤالك هنا..."
+          autocomplete="off"
+          required
+        >
+        <button id="qaSend" type="submit" aria-label="Send">➤</button>
+      </form>
+    </section>
+  `;
+
+  document.body.appendChild(root);
+
+  $('qessatAssistantButton').addEventListener('click', () => {
+    $('qessatAssistantWindow').classList.toggle('open');
+
+    if ($('qessatAssistantWindow').classList.contains('open')) {
+      $('qaInput').focus();
+    }
+  });
+
+  $('qaClose').addEventListener('click', () => {
+    $('qessatAssistantWindow').classList.remove('open');
+  });
+
+  $('qaForm').addEventListener('submit', handleAssistantMessage);
+
+  updateAssistantLanguage();
+}
+
+/* =========================================
+   لغة المساعد
+========================================= */
+
+function updateAssistantLanguage() {
+  const title = $('qaTitle');
+  const welcome = $('qaWelcome');
+  const intro = $('qaIntro');
+  const input = $('qaInput');
+
+  if (!title || !welcome || !intro || !input) return;
+
+  title.textContent = lang === 'ar'
+    ? '𓂀 مساعد قصة عن مصر'
+    : '𓂀 Qessat Masr Assistant';
+
+  welcome.textContent = lang === 'ar'
+    ? 'أهلًا بك في مساعد قصة عن مصر! اسألني عن موضوع موجود في قصص المكتبة، وسأبحث لك فيه.'
+    : 'Welcome to Qessat Masr Assistant! Ask about a topic in the story library and I will search for it.';
+
+  intro.textContent = lang === 'ar'
+    ? 'مساعد تجريبي يبحث داخل القصص المنشورة'
+    : 'Demo assistant searching published stories';
+
+  input.placeholder = lang === 'ar'
+    ? 'اكتب سؤالك هنا...'
+    : 'Type your question...';
+
+  $('qessatAssistantWindow').dir = lang === 'ar' ? 'rtl' : 'ltr';
+}
+
+/* =========================================
+   البحث داخل القصص
+========================================= */
+
+function normalizeAssistantText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/[ًٌٍَُِّْـ]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function searchAssistantStories(question) {
+  const stories = Array.isArray(allStories) ? allStories : [];
+
+  const words = normalizeAssistantText(question)
+    .split(' ')
+    .filter(word => word.length > 1);
+
+  if (!words.length) return [];
+
+  return stories.map(story => {
+    const title = normalizeAssistantText(
+      (story.title_ar || '') + ' ' + (story.title_en || '')
     );
 
-    container.appendChild(item);
+    const content = normalizeAssistantText(
+      (story.content_ar || '') + ' ' + (story.content_en || '')
+    );
+
+    const category = normalizeAssistantText(
+      (story.category || '')
+    );
+
+    let score = 0;
+
+    words.forEach(word => {
+      if (title.includes(word)) score += 5;
+      if (category.includes(word)) score += 3;
+      if (content.includes(word)) score += 1;
+    });
+
+    return { story, score };
+  })
+  .filter(item => item.score > 0)
+  .sort((a, b) => b.score - a.score)
+  .slice(0, 3);
+}
+
+/* =========================================
+   رسائل المساعد
+========================================= */
+
+function addAssistantMessage(message, type) {
+  const messages = $('qaMessages');
+  if (!messages) return;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'qaBubble ' + type;
+  bubble.textContent = message;
+
+  messages.appendChild(bubble);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function handleAssistantMessage(event) {
+  event.preventDefault();
+
+  const input = $('qaInput');
+  const question = input.value.trim();
+
+  if (!question) return;
+
+  addAssistantMessage(question, 'qaUser');
+  input.value = '';
+
+  const results = searchAssistantStories(question);
+
+  if (!results.length) {
+    addAssistantMessage(
+      lang === 'ar'
+        ? 'لم أجد قصة منشورة مرتبطة بسؤالك في المكتبة. المساعد التجريبي حاليًا يبحث داخل قصص التطبيق فقط، ولا يتصل بنموذج ذكاء اصطناعي.'
+        : 'I could not find a matching published story. This demo currently searches the app library only and is not connected to an AI model.',
+      'qaBot'
+    );
+    return;
+  }
+
+  results.forEach(({ story }) => {
+    const title = lang === 'ar'
+      ? (story.title_ar || story.title_en || 'قصة')
+      : (story.title_en || story.title_ar || 'Story');
+
+    const content = lang === 'ar'
+      ? (story.content_ar || story.content_en || '')
+      : (story.content_en || story.content_ar || '');
+
+    const excerpt = String(content).slice(0, 650);
+
+    addAssistantMessage(
+      title + '\n\n' + excerpt +
+      (content.length > 650 ? '...' : ''),
+      'qaBot'
+    );
   });
 }
 
@@ -1410,7 +1655,6 @@ async function loadAdminStories() {
 
 async function initializeApp() {
   try {
-    // عرض القصص المحفوظة حتى قبل اكتمال الاتصال
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
@@ -1418,7 +1662,6 @@ async function initializeApp() {
       renderStories();
     }
 
-    // استعادة جلسة المستخدم عند توفر الإنترنت
     if (navigator.onLine) {
       const { data, error } = await db.auth.getUser();
 
@@ -1435,13 +1678,11 @@ async function initializeApp() {
     updateLoginButton();
     setupFolderNavigation();
 
-    // مزامنة القصص أو عرض النسخة المحفوظة
     await loadStories();
 
   } catch (error) {
     console.error('Initialization error:', error);
 
-    // محاولة الاستمرار بالنسخة المحفوظة
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
@@ -1462,9 +1703,10 @@ document.addEventListener('keydown', event => {
 });
 
 /* =========================================
-   تشغيل التطبيق
+   تشغيل التطبيق والمساعد
 ========================================= */
 
 initializeApp();
+createPyramidAssistant();
 
-console.log('Qessat Masr - Online and Offline Ready');
+console.log('Qessat Masr - Online, Offline and Assistant Demo Ready');
