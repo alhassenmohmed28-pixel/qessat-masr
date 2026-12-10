@@ -3,7 +3,7 @@
    QESSAT MASR
    Complete App + Offline Stories Cache
    Supabase + Auth + Admin + Stories
-   Reading Fonts + Automatic Sync
+   Direct Gallery Image Upload + Preview
 ========================================= */
 
 const SUPABASE_URL = 'https://bhudyegwlztfslhkbdjf.supabase.co';
@@ -19,16 +19,15 @@ let currentFolder = null;
 let currentStory = null;
 let explorerOpen = false;
 
-/* إعدادات القراءة */
 let readerFont = localStorage.getItem('readerFont') || 'Cairo';
 let readerFontSize = Number(localStorage.getItem('readerFontSize')) || 20;
 
-/* إعدادات التخزين الأوفلاين */
 const STORIES_CACHE_KEY = 'qessat_masr_stories_v1';
 let storiesSyncing = false;
-
-/* منع تكرار تشغيل تسجيل الشيخ */
 let introPlayed = false;
+
+let selectedCoverFile = null;
+let coverPreviewURL = null;
 
 const READER_FONTS = [
   { name: 'Cairo', ar: 'كايرو' },
@@ -50,10 +49,7 @@ if (!window.supabase) {
   throw new Error('Supabase library missing');
 }
 
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 function showError(message) {
   console.error(message);
@@ -65,19 +61,15 @@ function text(ar, en) {
 }
 
 /* =========================================
-   أدوات التخزين الأوفلاين
+   OFFLINE CACHE
 ========================================= */
 
 function getCachedStories() {
   try {
     const saved = localStorage.getItem(STORIES_CACHE_KEY);
-
     if (!saved) return null;
-
     const stories = JSON.parse(saved);
-
     return Array.isArray(stories) ? stories : null;
-
   } catch (error) {
     console.warn('Offline cache read error:', error);
     return null;
@@ -86,13 +78,8 @@ function getCachedStories() {
 
 function saveCachedStories(stories) {
   try {
-    localStorage.setItem(
-      STORIES_CACHE_KEY,
-      JSON.stringify(stories)
-    );
-
+    localStorage.setItem(STORIES_CACHE_KEY, JSON.stringify(stories));
     return true;
-
   } catch (error) {
     console.warn('Offline cache save error:', error);
     return false;
@@ -100,66 +87,49 @@ function saveCachedStories(stories) {
 }
 
 /* =========================================
-   أدوات إعدادات القراءة
+   READER SETTINGS
 ========================================= */
 
 function changeReaderFont(font) {
   if (!READER_FONTS.some(item => item.name === font)) return;
-
   readerFont = font;
   localStorage.setItem('readerFont', font);
   applyReaderSettings();
 }
 
 function changeReaderFontSize(amount) {
-  readerFontSize = Math.max(
-    16,
-    Math.min(32, readerFontSize + amount)
-  );
-
+  readerFontSize = Math.max(16, Math.min(32, readerFontSize + amount));
   localStorage.setItem('readerFontSize', readerFontSize);
   applyReaderSettings();
 }
 
 function applyReaderSettings() {
   const content = $('readerText');
-
   if (content) {
     content.style.fontFamily = `'${readerFont}', sans-serif`;
     content.style.fontSize = `${readerFontSize}px`;
   }
 
   const sizeLabel = $('readerSizeLabel');
-
-  if (sizeLabel) {
-    sizeLabel.textContent = `${readerFontSize}px`;
-  }
+  if (sizeLabel) sizeLabel.textContent = `${readerFontSize}px`;
 
   const fontSelect = $('readerFontSelect');
-
-  if (fontSelect) {
-    fontSelect.value = readerFont;
-  }
+  if (fontSelect) fontSelect.value = readerFont;
 }
 
 function createReaderControls() {
   const controls = document.createElement('div');
-
   controls.className = 'reader-controls';
 
   controls.innerHTML = `
     <div class="reader-font-control">
-      <label for="readerFontSelect">
-        ${text('نوع الخط', 'Font')}
-      </label>
-
+      <label for="readerFontSelect">${text('نوع الخط', 'Font')}</label>
       <select id="readerFontSelect">
         <option value="Cairo">كايرو</option>
         <option value="Amiri">أميري</option>
         <option value="Tajawal">تجوّل</option>
       </select>
     </div>
-
     <div class="reader-size-control">
       <button type="button" id="readerDecrease">−</button>
       <span id="readerSizeLabel"></span>
@@ -171,23 +141,12 @@ function createReaderControls() {
 }
 
 /* =========================================
-   السنة
+   YEAR AND INTRO AUDIO
 ========================================= */
 
-if ($('year')) {
-  $('year').textContent = new Date().getFullYear();
-}
-
-/* =========================================
-   تسجيل الشيخ
-========================================= */
+if ($('year')) $('year').textContent = new Date().getFullYear();
 
 const audio = $('introAudio');
-
-/* =========================================
-   دخول الموقع وتشغيل التسجيل
-========================================= */
-
 const splash = $('splash');
 const app = $('app');
 const enterBtn = $('enterBtn');
@@ -196,13 +155,10 @@ if (enterBtn) {
   enterBtn.addEventListener('click', async () => {
     splash?.classList.add('hidden');
     app?.classList.remove('hidden');
-
     window.scrollTo(0, 0);
 
-    // تشغيل تسجيل الشيخ مرة واحدة عند الدخول
     if (audio && !introPlayed) {
       introPlayed = true;
-
       try {
         audio.currentTime = 0;
         await audio.play();
@@ -217,7 +173,7 @@ if (enterBtn) {
 }
 
 /* =========================================
-   تغيير اللغة
+   LANGUAGE
 ========================================= */
 
 const langBtn = $('langBtn');
@@ -231,15 +187,11 @@ function updateLanguage() {
     if (value) element.textContent = value;
   });
 
-  if (langBtn) {
-    langBtn.textContent = lang === 'ar' ? 'EN' : 'عربي';
-  }
+  if (langBtn) langBtn.textContent = lang === 'ar' ? 'EN' : 'عربي';
 
   updateLoginButton();
 
-  if (explorerOpen) {
-    renderExplorer();
-  }
+  if (explorerOpen) renderExplorer();
 }
 
 if (langBtn) {
@@ -250,7 +202,7 @@ if (langBtn) {
 }
 
 /* =========================================
-   تسجيل الدخول
+   LOGIN
 ========================================= */
 
 const loginDialog = $('loginDialog');
@@ -265,7 +217,6 @@ function showLogin() {
   loginDialog.innerHTML = `
     <form class="dialog-card" id="authForm">
       <button type="button" class="close-btn" id="closeAuth">×</button>
-
       <p class="eyebrow">QESSAT MASR</p>
       <h2>${text('تسجيل الدخول', 'Login')}</h2>
 
@@ -292,7 +243,6 @@ function showLogin() {
   `;
 
   loginDialog.showModal();
-
   $('closeAuth').onclick = () => loginDialog.close();
 
   $('registerBtn').onclick = async () => {
@@ -329,10 +279,7 @@ function showLogin() {
 
     message.textContent = text('جارٍ تسجيل الدخول...', 'Signing in...');
 
-    const { data, error } = await db.auth.signInWithPassword({
-      email,
-      password
-    });
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
 
     if (error) {
       message.textContent = text('تعذر الدخول: ', 'Login failed: ') + error.message;
@@ -340,38 +287,26 @@ function showLogin() {
     }
 
     currentUser = data.user;
-
     await checkAdmin();
 
     loginDialog.close();
     updateLoginButton();
 
-    if (isAdmin) {
-      showAdminPanel();
-    } else {
-      alert(text('تم تسجيل الدخول بنجاح', 'Login successful'));
-    }
+    if (isAdmin) showAdminPanel();
+    else alert(text('تم تسجيل الدخول بنجاح', 'Login successful'));
   };
 }
 
-/* =========================================
-   زر الحساب
-========================================= */
-
 if (loginBtn) {
   loginBtn.addEventListener('click', () => {
-    if (!currentUser) {
-      showLogin();
-    } else if (isAdmin) {
-      showAdminPanel();
-    } else {
-      showUserMenu();
-    }
+    if (!currentUser) showLogin();
+    else if (isAdmin) showAdminPanel();
+    else showUserMenu();
   });
 }
 
 /* =========================================
-   التحقق من المدير
+   ADMIN CHECK
 ========================================= */
 
 async function checkAdmin() {
@@ -394,34 +329,24 @@ async function checkAdmin() {
   isAdmin = !error && !!data;
 }
 
-/* =========================================
-   تحديث زر الحساب
-========================================= */
-
 function updateLoginButton() {
   if (!loginBtn) return;
 
-  if (!currentUser) {
-    loginBtn.textContent = text('تسجيل الدخول', 'Log in');
-  } else if (isAdmin) {
-    loginBtn.textContent = text('لوحة التحكم', 'Admin Panel');
-  } else {
-    loginBtn.textContent = text('حسابي', 'My Account');
-  }
+  if (!currentUser) loginBtn.textContent = text('تسجيل الدخول', 'Log in');
+  else if (isAdmin) loginBtn.textContent = text('لوحة التحكم', 'Admin Panel');
+  else loginBtn.textContent = text('حسابي', 'My Account');
 }
 
 /* =========================================
-   قائمة المستخدم
+   USER MENU AND LOGOUT
 ========================================= */
 
 function showUserMenu() {
   loginDialog.innerHTML = `
     <div class="dialog-card">
       <button class="close-btn" id="closeUser">×</button>
-
       <h2>${text('حسابك', 'Your Account')}</h2>
       <p id="userEmail"></p>
-
       <button class="gold-btn" id="logoutBtn">
         ${text('تسجيل الخروج', 'Log out')}
       </button>
@@ -429,16 +354,10 @@ function showUserMenu() {
   `;
 
   $('userEmail').textContent = currentUser.email;
-
   loginDialog.showModal();
-
   $('closeUser').onclick = () => loginDialog.close();
   $('logoutBtn').onclick = logoutUser;
 }
-
-/* =========================================
-   تسجيل الخروج
-========================================= */
 
 async function logoutUser() {
   const { error } = await db.auth.signOut();
@@ -450,9 +369,7 @@ async function logoutUser() {
 
   currentUser = null;
   isAdmin = false;
-
   updateLoginButton();
-
   loginDialog?.close();
   $('adminPanel')?.remove();
 
@@ -460,7 +377,101 @@ async function logoutUser() {
 }
 
 /* =========================================
-   لوحة الإدارة
+   DIRECT IMAGE UPLOAD
+========================================= */
+
+function setupCoverImageUpload() {
+  const input = $('storyImage');
+  const preview = $('storyImagePreview');
+
+  if (!input || !preview) return;
+
+  input.onchange = () => {
+    const file = input.files?.[0];
+
+    selectedCoverFile = null;
+
+    if (coverPreviewURL) {
+      URL.revokeObjectURL(coverPreviewURL);
+      coverPreviewURL = null;
+    }
+
+    preview.hidden = true;
+    preview.removeAttribute('src');
+
+    if (!file) return;
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif'
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      showError(text(
+        'اختر صورة بصيغة JPG أو PNG أو WEBP أو GIF',
+        'Choose a JPG, PNG, WEBP or GIF image'
+      ));
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 8 * 1024 * 1024) {
+      showError(text(
+        'حجم الصورة أكبر من 8 ميجابايت',
+        'Image size exceeds 8 MB'
+      ));
+      input.value = '';
+      return;
+    }
+
+    selectedCoverFile = file;
+    coverPreviewURL = URL.createObjectURL(file);
+    preview.src = coverPreviewURL;
+    preview.hidden = false;
+  };
+}
+
+async function uploadStoryCover(file) {
+  if (!file) return null;
+
+  const extensionMap = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif'
+  };
+
+  const extension = extensionMap[file.type];
+  if (!extension) throw new Error('صيغة الصورة غير مدعومة');
+
+  const fileName =
+    `covers/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+
+  const { data, error } = await db.storage
+    .from('story-covers')
+    .upload(fileName, file, {
+      contentType: file.type,
+      cacheControl: '3600',
+      upsert: false
+    });
+
+  if (error) throw error;
+
+  const { data: publicData } = db.storage
+    .from('story-covers')
+    .getPublicUrl(data.path);
+
+  if (!publicData?.publicUrl) {
+    throw new Error('تعذر الحصول على رابط الصورة');
+  }
+
+  return publicData.publicUrl;
+}
+
+/* =========================================
+   ADMIN PANEL
 ========================================= */
 
 function showAdminPanel() {
@@ -517,9 +528,23 @@ function showAdminPanel() {
       </label>
 
       <label>
-        ${text('رابط صورة الغلاف', 'Cover Image URL')}
-        <input id="storyImage" type="url">
+        ${text('صورة غلاف القصة من المعرض', 'Choose Cover Image')}
+        <input
+          id="storyImage"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+        >
+        <small>
+          ${text('اختر صورة من معرض هاتفك. الحد الأقصى 8 ميجابايت.', 'Choose an image from your gallery. Maximum 8 MB.')}
+        </small>
       </label>
+
+      <img
+        id="storyImagePreview"
+        alt="معاينة صورة القصة"
+        hidden
+        style="width:100%;max-height:250px;object-fit:cover;border-radius:14px;margin:12px 0;border:1px solid #b99755;"
+      >
 
       <label>
         <input id="storyPublished" type="checkbox">
@@ -534,7 +559,6 @@ function showAdminPanel() {
     </form>
 
     <h3>${text('إدارة القصص', 'Manage Stories')}</h3>
-
     <div id="adminStories">
       ${text('جارٍ تحميل القصص...', 'Loading stories...')}
     </div>
@@ -549,16 +573,17 @@ function showAdminPanel() {
   `;
 
   $('storyForm').onsubmit = saveStory;
+  setupCoverImageUpload();
+
   $('adminLogout').onclick = logoutUser;
   $('refreshStories').onclick = loadAdminStories;
 
   panel.scrollIntoView({ behavior: 'smooth' });
-
   loadAdminStories();
 }
 
 /* =========================================
-   حفظ قصة جديدة
+   SAVE STORY WITH IMAGE
 ========================================= */
 
 async function saveStory(event) {
@@ -570,43 +595,72 @@ async function saveStory(event) {
   }
 
   const message = $('storyMessage');
+  const saveButton = $('storyForm').querySelector('button[type="submit"]');
 
-  message.textContent = text('جارٍ حفظ القصة...', 'Saving story...');
+  saveButton.disabled = true;
 
-  const story = {
-    title_ar: $('storyTitleAr').value.trim(),
-    title_en: $('storyTitleEn').value.trim(),
-    content_ar: $('storyContentAr').value.trim(),
-    content_en: $('storyContentEn').value.trim(),
-    category: $('storyCategory').value,
-    cover_image: $('storyImage').value.trim() || null,
-    published: $('storyPublished').checked
-  };
+  try {
+    message.textContent = text('جارٍ تجهيز القصة...', 'Preparing story...');
 
-  const { error } = await db.from('stories').insert([story]);
+    let coverImageURL = null;
 
-  if (error) {
+    if (selectedCoverFile) {
+      message.textContent = text('جارٍ رفع الصورة...', 'Uploading image...');
+      coverImageURL = await uploadStoryCover(selectedCoverFile);
+    }
+
+    const story = {
+      title_ar: $('storyTitleAr').value.trim(),
+      title_en: $('storyTitleEn').value.trim(),
+      content_ar: $('storyContentAr').value.trim(),
+      content_en: $('storyContentEn').value.trim(),
+      category: $('storyCategory').value,
+      cover_image: coverImageURL,
+      published: $('storyPublished').checked
+    };
+
+    message.textContent = text('جارٍ حفظ القصة...', 'Saving story...');
+
+    const { error } = await db.from('stories').insert([story]);
+    if (error) throw error;
+
+    message.textContent = text(
+      'تم حفظ القصة والصورة بنجاح',
+      'Story and image saved successfully'
+    );
+
+    $('storyForm').reset();
+    selectedCoverFile = null;
+
+    const preview = $('storyImagePreview');
+    if (preview) {
+      preview.hidden = true;
+      preview.removeAttribute('src');
+    }
+
+    if (coverPreviewURL) {
+      URL.revokeObjectURL(coverPreviewURL);
+      coverPreviewURL = null;
+    }
+
+    await loadAdminStories();
+    await loadStories();
+
+  } catch (error) {
+    console.error('Story save error:', error);
     message.textContent = text('فشل الحفظ: ', 'Save failed: ') + error.message;
-    return;
+  } finally {
+    saveButton.disabled = false;
   }
-
-  message.textContent = text('تم حفظ القصة بنجاح', 'Story saved successfully');
-
-  $('storyForm').reset();
-
-  await loadAdminStories();
-  await loadStories();
 }
 
 /* =========================================
-   تحميل القصص المنشورة + الأوفلاين
+   LOAD STORIES
 ========================================= */
 
 async function loadStories() {
-  // منع تكرار طلبات المزامنة
   if (storiesSyncing) return;
 
-  // عرض القصص المحفوظة فوراً
   const cachedStories = getCachedStories();
 
   if (cachedStories !== null) {
@@ -614,7 +668,6 @@ async function loadStories() {
     renderStories();
   }
 
-  // إذا لا يوجد إنترنت نكتفي بالنسخة المحفوظة
   if (!navigator.onLine) {
     console.log('Offline mode: cached stories displayed');
     return;
@@ -632,10 +685,7 @@ async function loadStories() {
     if (error) throw error;
 
     allStories = data || [];
-
-    // حفظ أحدث نسخة بعد نجاح الاتصال
     saveCachedStories(allStories);
-
     renderStories();
 
     console.log('Stories synchronized successfully');
@@ -643,7 +693,6 @@ async function loadStories() {
   } catch (error) {
     console.error('Stories synchronization failed:', error);
 
-    // الاحتفاظ بالنسخة القديمة عند فشل الاتصال
     if (cachedStories !== null) {
       allStories = cachedStories;
       renderStories();
@@ -654,17 +703,13 @@ async function loadStories() {
   }
 }
 
-/* =========================================
-   مزامنة تلقائية عند رجوع الإنترنت
-========================================= */
-
 window.addEventListener('online', () => {
   console.log('Internet restored. Updating stories...');
   loadStories();
 });
 
 /* =========================================
-   أدوات اللغة والقصص
+   STORY HELPERS
 ========================================= */
 
 function storyTitle(story) {
@@ -680,7 +725,7 @@ function storyContent(story) {
 }
 
 /* =========================================
-   معالجة روابط الصور
+   IMAGE URL FALLBACK
 ========================================= */
 
 function getImageCandidates(url) {
@@ -698,10 +743,7 @@ function getImageCandidates(url) {
       host === 'drive.usercontent.google.com'
     ) {
       const pathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/i);
-
-      const fileId = pathMatch
-        ? pathMatch[1]
-        : parsed.searchParams.get('id');
+      const fileId = pathMatch ? pathMatch[1] : parsed.searchParams.get('id');
 
       if (fileId) {
         const id = encodeURIComponent(fileId);
@@ -714,7 +756,6 @@ function getImageCandidates(url) {
         ];
       }
     }
-
   } catch (error) {
     console.warn('Image URL could not be parsed:', error);
   }
@@ -747,7 +788,7 @@ function setImageWithFallback(image, url) {
 }
 
 /* =========================================
-   المجلدات
+   FOLDER HELPERS
 ========================================= */
 
 function folderTitle(folder) {
@@ -755,380 +796,134 @@ function folderTitle(folder) {
 }
 
 function getFolderStories(folder) {
-  return allStories.filter(story => {
-    const category = (story.category || '').trim();
-
-    return category === folder.ar ||
-      category === folder.en ||
-      category === folder.id;
-  });
+  return allStories.filter(story =>
+    story.category === folder.ar ||
+    story.category === folder.id ||
+    story.category === folder.en
+  );
 }
 
 /* =========================================
-   إنشاء شاشة القصص
+   EXPLORER
 ========================================= */
 
 function createExplorer() {
-  if ($('storyExplorer')) return;
+  let explorer = $('storyExplorer');
 
-  const style = document.createElement('style');
-  style.id = 'storyExplorerStyle';
+  if (!explorer) {
+    explorer = document.createElement('section');
+    explorer.id = 'storyExplorer';
+    explorer.className = 'story-explorer';
+    explorer.innerHTML = `
+      <div class="explorer-header">
+        <button type="button" id="explorerBack" class="outline-btn">
+          ${text('رجوع', 'Back')}
+        </button>
+        <h2 id="explorerTitle"></h2>
+      </div>
+      <div id="explorerStories" class="stories-grid"></div>
+    `;
+    document.body.appendChild(explorer);
 
-  style.textContent = `
-    #storyExplorer {
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      background: #17130d;
-      color: #f5ead1;
-      overflow-y: auto;
-      display: none;
-      font-family: inherit;
-    }
+    $('explorerBack').onclick = closeExplorer;
+  }
 
-    #storyExplorer.active {
-      display: block;
-    }
-
-    #storyExplorer .explorer-header {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      background: rgba(23,19,13,.98);
-      border-bottom: 1px solid rgba(212,175,100,.3);
-      padding: 15px 18px;
-      display: flex;
-      align-items: center;
-      gap: 15px;
-    }
-
-    #storyExplorer .explorer-back {
-      border: 1px solid #b99755;
-      background: transparent;
-      color: #e6c681;
-      border-radius: 10px;
-      padding: 10px 16px;
-      cursor: pointer;
-      font-size: 15px;
-    }
-
-    #storyExplorer .explorer-title {
-      color: #e6c681;
-      font-size: 19px;
-      margin: 0;
-    }
-
-    #storyExplorer .explorer-content {
-      max-width: 950px;
-      margin: auto;
-      padding: 22px;
-    }
-
-    #storyExplorer .explorer-story-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
-      gap: 18px;
-    }
-
-    #storyExplorer .explorer-story-card {
-      background: #262016;
-      border: 1px solid rgba(212,175,100,.25);
-      border-radius: 15px;
-      overflow: hidden;
-      cursor: pointer;
-      transition: .2s;
-    }
-
-    #storyExplorer .explorer-story-card:hover {
-      border-color: #d5b36c;
-      transform: translateY(-3px);
-    }
-
-    #storyExplorer .explorer-story-card img {
-      display: block;
-      width: 100%;
-      height: 175px;
-      object-fit: cover;
-      background: #302719;
-    }
-
-    #storyExplorer .explorer-story-info {
-      padding: 15px;
-    }
-
-    #storyExplorer .explorer-story-info h3 {
-      color: #e6c681;
-      margin: 0 0 10px;
-    }
-
-    #storyExplorer .explorer-story-info p {
-      color: #d4c9b2;
-      line-height: 1.7;
-      margin: 0;
-    }
-
-    #storyExplorer .explorer-reader {
-      max-width: 850px;
-      margin: auto;
-      padding: 20px;
-    }
-
-    #storyExplorer .reader-cover {
-      display: block;
-      width: 100%;
-      max-height: 440px;
-      object-fit: cover;
-      border-radius: 16px;
-      margin: 0 auto 25px;
-      background: #302719;
-    }
-
-    #storyExplorer .reader-title {
-      color: #e6c681;
-      font-size: clamp(25px,5vw,38px);
-      line-height: 1.5;
-      margin: 15px 0;
-    }
-
-    #storyExplorer .reader-category {
-      color: #bda16c;
-      margin-bottom: 20px;
-    }
-
-    #storyExplorer .reader-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px;
-      margin-bottom: 20px;
-      background: #262016;
-      border: 1px solid rgba(212,175,100,.3);
-      border-radius: 14px;
-    }
-
-    #storyExplorer .reader-font-control {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    #storyExplorer .reader-font-control label {
-      color: #e6c681;
-    }
-
-    #storyExplorer .reader-font-control select {
-      background: #17130d;
-      color: #f5ead1;
-      border: 1px solid #b99755;
-      border-radius: 9px;
-      padding: 9px;
-      font: inherit;
-    }
-
-    #storyExplorer .reader-size-control {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    #storyExplorer .reader-size-control button {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      border: 1px solid #b99755;
-      background: #17130d;
-      color: #e6c681;
-      font-size: 24px;
-      cursor: pointer;
-    }
-
-    #storyExplorer #readerSizeLabel {
-      color: #f5ead1;
-      min-width: 45px;
-      text-align: center;
-    }
-
-    #storyExplorer .reader-text {
-      color: #f0e6d4;
-      font-size: 20px;
-      line-height: 2.1;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      padding-bottom: 50px;
-    }
-
-    #storyExplorer .explorer-empty {
-      text-align: center;
-      padding: 55px 15px;
-      color: #d5c39e;
-      line-height: 2;
-    }
-
-    #eras .era-grid .era-card {
-      cursor: pointer;
-    }
-
-    @media(max-width:600px) {
-      #storyExplorer .explorer-content,
-      #storyExplorer .explorer-reader {
-        padding: 15px;
-      }
-
-      #storyExplorer .reader-cover {
-        max-height: 300px;
-      }
-
-      #storyExplorer .reader-controls {
-        align-items: stretch;
-      }
-
-      #storyExplorer .reader-font-control {
-        justify-content: space-between;
-      }
-    }
-  `;
-
-  document.head.appendChild(style);
-
-  const explorer = document.createElement('div');
-  explorer.id = 'storyExplorer';
-  explorer.dir = lang === 'ar' ? 'rtl' : 'ltr';
-
-  document.body.appendChild(explorer);
+  return explorer;
 }
 
-/* =========================================
-   فتح مجلد
-========================================= */
-
-function openFolder(folder) {
+function openFolder(folderId) {
+  const folder = FOLDERS.find(item => item.id === folderId);
   if (!folder) return;
 
   currentFolder = folder;
-  currentStory = null;
   explorerOpen = true;
 
-  createExplorer();
-
-  $('storyExplorer').classList.add('active');
+  const explorer = createExplorer();
+  explorer.classList.add('active');
+  explorer.scrollTop = 0;
 
   renderExplorer();
 
   window.scrollTo(0, 0);
 }
 
-/* =========================================
-   إغلاق شاشة القصص
-========================================= */
-
 function closeExplorer() {
+  const explorer = $('storyExplorer');
+
+  if (explorer) explorer.classList.remove('active');
+
   explorerOpen = false;
   currentFolder = null;
   currentStory = null;
-
-  $('storyExplorer')?.classList.remove('active');
 }
 
-/* =========================================
-   عرض المجلد أو القصة
-========================================= */
-
 function renderExplorer() {
-  const explorer = $('storyExplorer');
+  if (!currentFolder) return;
 
-  if (!explorer || !currentFolder) return;
+  const explorer = createExplorer();
+  const title = $('explorerTitle');
+  const container = $('explorerStories');
 
-  explorer.dir = lang === 'ar' ? 'rtl' : 'ltr';
-
-  if (currentStory) {
-    renderReader();
-    return;
-  }
+  title.textContent = folderTitle(currentFolder);
 
   const stories = getFolderStories(currentFolder);
 
-  explorer.innerHTML = `
-    <div class="explorer-header">
-      <button class="explorer-back" id="explorerBack">
-        ${text('← رجوع', '← Back')}
-      </button>
-
-      <h2 class="explorer-title">${folderTitle(currentFolder)}</h2>
-    </div>
-
-    <div class="explorer-content">
-      <div class="explorer-story-list" id="explorerStoryList"></div>
-    </div>
-  `;
-
-  $('explorerBack').onclick = closeExplorer;
-
-  const list = $('explorerStoryList');
-
   if (!stories.length) {
-    list.innerHTML = `
-      <div class="explorer-empty">
-        <div style="font-size:45px">📜</div>
-        <h3>
-          ${text(
-            'لا توجد قصص في هذا المجلد حتى الآن',
-            'No stories in this folder yet'
-          )}
-        </h3>
-      </div>
+    container.innerHTML = `
+      <p class="empty-message">
+        ${text('لا توجد قصص في هذا المجلد حتى الآن.', 'No stories in this folder yet.')}
+      </p>
     `;
     return;
   }
 
-  stories.forEach(story => {
-    const card = document.createElement('article');
-    card.className = 'explorer-story-card';
-    card.tabIndex = 0;
-    card.setAttribute('role', 'button');
+  container.innerHTML = stories.map(story => {
+    const image = story.cover_image
+      ? `<img class="story-card-image" src="${story.cover_image}" alt="" loading="lazy">`
+      : '';
 
-    if (story.cover_image) {
-      const image = document.createElement('img');
-      image.alt = storyTitle(story);
-      image.loading = 'lazy';
+    return `
+      <article class="story-card" data-story-id="${story.id}">
+        ${image}
+        <div class="story-card-content">
+          <h3>${escapeHTML(storyTitle(story))}</h3>
+          <p>${escapeHTML(storyContent(story).slice(0, 120))}${storyContent(story).length > 120 ? '...' : ''}</p>
+          <button type="button" class="gold-btn open-story-btn">
+            ${text('اقرأ القصة', 'Read Story')}
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
 
+  container.querySelectorAll('.story-card').forEach((card, index) => {
+    const story = stories[index];
+
+    const image = card.querySelector('img');
+    if (image && story.cover_image) {
       setImageWithFallback(image, story.cover_image);
-
-      card.appendChild(image);
     }
 
-    const info = document.createElement('div');
-    info.className = 'explorer-story-info';
-
-    const title = document.createElement('h3');
-    title.textContent = storyTitle(story);
-
-    const preview = document.createElement('p');
-    const content = storyContent(story);
-
-    preview.textContent = content.length > 110
-      ? content.slice(0, 110) + '...'
-      : content;
-
-    info.append(title, preview);
-    card.appendChild(info);
-
-    card.onclick = () => openStory(story);
-
-    card.onkeydown = event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openStory(story);
-      }
-    };
-
-    list.appendChild(card);
+    card.querySelector('.open-story-btn').onclick = () => openStory(story);
   });
 }
 
 /* =========================================
-   فتح القصة
+   SAFE TEXT
+========================================= */
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  })[character]);
+}
+
+/* =========================================
+   STORY READER
 ========================================= */
 
 function openStory(story) {
@@ -1136,160 +931,133 @@ function openStory(story) {
 
   currentStory = story;
 
-  renderReader();
-}
+  let reader = $('storyReader');
 
-/* =========================================
-   قارئ القصة
-========================================= */
-
-function renderReader() {
-  const explorer = $('storyExplorer');
-
-  if (!explorer || !currentStory) return;
-
-  explorer.innerHTML = `
-    <div class="explorer-header">
-      <button class="explorer-back" id="readerBack">
-        ${text('← رجوع للقصص', '← Back to stories')}
-      </button>
-
-      <h2 class="explorer-title">
-        ${text('قراءة القصة', 'Read Story')}
-      </h2>
-    </div>
-
-    <article class="explorer-reader" id="readerContent"></article>
-  `;
-
-  $('readerBack').onclick = () => {
-    currentStory = null;
-    renderExplorer();
-  };
-
-  const reader = $('readerContent');
-  const story = currentStory;
-
-  if (story.cover_image) {
-    const image = document.createElement('img');
-    image.className = 'reader-cover';
-    image.alt = storyTitle(story);
-
-    setImageWithFallback(image, story.cover_image);
-
-    reader.appendChild(image);
+  if (!reader) {
+    reader = document.createElement('section');
+    reader.id = 'storyReader';
+    reader.className = 'story-reader';
+    document.body.appendChild(reader);
   }
 
-  const title = document.createElement('h1');
-  title.className = 'reader-title';
-  title.textContent = storyTitle(story);
+  const imageHTML = story.cover_image
+    ? `<img id="readerCover" class="reader-cover" src="${escapeHTML(story.cover_image)}" alt="">`
+    : '';
 
-  const category = document.createElement('div');
-  category.className = 'reader-category';
-  category.textContent = folderTitle(currentFolder);
+  reader.innerHTML = `
+    <div class="reader-header">
+      <button type="button" id="readerBack" class="outline-btn">
+        ${text('رجوع للقصص', 'Back to Stories')}
+      </button>
+    </div>
+
+    ${imageHTML}
+
+    <article class="reader-article">
+      <h1>${escapeHTML(storyTitle(story))}</h1>
+      <div id="readerControls"></div>
+      <div id="readerText" class="reader-text">${escapeHTML(storyContent(story))}</div>
+    </article>
+  `;
+
+  reader.classList.add('active');
+
+  const cover = $('readerCover');
+  if (cover && story.cover_image) {
+    setImageWithFallback(cover, story.cover_image);
+  }
 
   const controls = createReaderControls();
+  $('readerControls').appendChild(controls);
 
-  const content = document.createElement('div');
-  content.className = 'reader-text';
-  content.id = 'readerText';
-  content.textContent = storyContent(story);
-
-  reader.append(title, category, controls, content);
+  $('readerBack').onclick = () => {
+    reader.classList.remove('active');
+    if (explorerOpen) renderExplorer();
+  };
 
   $('readerFontSelect').onchange = event => {
     changeReaderFont(event.target.value);
   };
 
-  $('readerIncrease').onclick = () => {
-    changeReaderFontSize(2);
-  };
-
-  $('readerDecrease').onclick = () => {
-    changeReaderFontSize(-2);
-  };
+  $('readerDecrease').onclick = () => changeReaderFontSize(-1);
+  $('readerIncrease').onclick = () => changeReaderFontSize(1);
 
   applyReaderSettings();
 
-  explorer.scrollTop = 0;
+  reader.scrollTop = 0;
+  window.scrollTo(0, 0);
 }
 
 /* =========================================
-   ربط مجلدات العصور
+   FOLDER NAVIGATION
 ========================================= */
 
 function setupFolderNavigation() {
-  const eraGrid = document.querySelector('#eras .era-grid');
+  const possibleContainers = [
+    'foldersGrid',
+    'folderGrid',
+    'folders',
+    'categories',
+    'folderContainer'
+  ];
 
-  if (!eraGrid || eraGrid.dataset.navigationReady === 'true') {
+  let container = null;
+
+  for (const id of possibleContainers) {
+    if ($(id)) {
+      container = $(id);
+      break;
+    }
+  }
+
+  if (!container) {
+    console.warn('Folder container not found in index.html');
     return;
   }
 
-  eraGrid.dataset.navigationReady = 'true';
+  container.innerHTML = FOLDERS.map(folder => `
+    <button
+      type="button"
+      class="folder-card"
+      data-folder-id="${folder.id}"
+    >
+      <span class="folder-icon">${folder.icon}</span>
+      <span class="folder-title">${folderTitle(folder)}</span>
+      <span class="folder-count">${getFolderStories(folder).length}</span>
+    </button>
+  `).join('');
 
-  eraGrid.addEventListener('click', event => {
-    const card = event.target.closest('.era-card');
-
-    if (!card || !eraGrid.contains(card)) return;
-
-    const cards = Array.from(eraGrid.children)
-      .filter(element => element.classList.contains('era-card'));
-
-    const index = cards.indexOf(card);
-
-    if (index === -1 || !FOLDERS[index]) return;
-
-    event.preventDefault();
-
-    openFolder(FOLDERS[index]);
-  });
-
-  eraGrid.querySelectorAll('.era-card').forEach(card => {
-    card.tabIndex = 0;
-    card.setAttribute('role', 'button');
-
-    card.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-
-      event.preventDefault();
-      card.click();
-    });
+  container.querySelectorAll('[data-folder-id]').forEach(button => {
+    button.onclick = () => openFolder(button.dataset.folderId);
   });
 }
 
 /* =========================================
-   عرض المكتبة
+   RENDER HOME
 ========================================= */
 
 function renderStories() {
-  const latest = document.querySelector('.latest');
-
-  if (latest) {
-    latest.style.display = 'none';
-  }
-
-  document.querySelectorAll(
-    '#eras .era-grid .folder-stories'
-  ).forEach(element => element.remove());
-
   setupFolderNavigation();
+
+  if (explorerOpen && currentFolder) {
+    renderExplorer();
+  }
 }
 
 /* =========================================
-   إدارة القصص
+   ADMIN STORIES
 ========================================= */
 
 async function loadAdminStories() {
-  if (!isAdmin) return;
-
   const container = $('adminStories');
-
   if (!container) return;
 
-  container.textContent = text(
-    'جارٍ تحميل القصص...',
-    'Loading stories...'
-  );
+  if (!isAdmin) {
+    container.textContent = text('هذه الصفحة للمدير فقط', 'Admin access only');
+    return;
+  }
+
+  container.textContent = text('جارٍ تحميل القصص...', 'Loading stories...');
 
   const { data, error } = await db
     .from('stories')
@@ -1297,62 +1065,54 @@ async function loadAdminStories() {
     .order('created_at', { ascending: false });
 
   if (error) {
-    container.textContent =
-      text('خطأ تحميل القصص: ', 'Loading error: ') + error.message;
+    container.textContent = text('تعذر تحميل القصص: ', 'Could not load stories: ') + error.message;
     return;
   }
 
-  container.innerHTML = '';
-
-  if (!data || data.length === 0) {
-    container.textContent = text(
-      'لا توجد قصص حتى الآن',
-      'No stories yet'
-    );
+  if (!data || !data.length) {
+    container.textContent = text('لا توجد قصص حتى الآن.', 'No stories yet.');
     return;
   }
 
-  data.forEach(story => {
-    const item = document.createElement('article');
-    item.className = 'era-card';
+  container.innerHTML = data.map(story => `
+    <div class="admin-story-item" data-admin-story="${story.id}">
+      <div>
+        <strong>${escapeHTML(storyTitle(story))}</strong>
+        <p>
+          ${story.published
+            ? text('منشورة', 'Published')
+            : text('مسودة', 'Draft')}
+        </p>
+      </div>
 
-    const title = document.createElement('h3');
-    title.textContent = story.title_ar || story.title_en;
+      <div class="admin-story-actions">
+        <button type="button" class="outline-btn toggle-publish">
+          ${story.published
+            ? text('إلغاء النشر', 'Unpublish')
+            : text('نشر', 'Publish')}
+        </button>
 
-    const status = document.createElement('p');
-    status.textContent = story.published
-      ? text('الحالة: منشورة', 'Status: Published')
-      : text('الحالة: مسودة', 'Status: Draft');
+        <button type="button" class="outline-btn delete-story">
+          ${text('حذف', 'Delete')}
+        </button>
+      </div>
+    </div>
+  `).join('');
 
-    const category = document.createElement('p');
-    category.textContent = text('المجلد: ', 'Folder: ') + story.category;
+  container.querySelectorAll('[data-admin-story]').forEach(item => {
+    const storyId = item.dataset.adminStory;
+    const story = data.find(entry => String(entry.id) === String(storyId));
 
-    const publishButton = document.createElement('button');
-    publishButton.type = 'button';
-    publishButton.className = 'gold-btn';
-
-    publishButton.textContent = story.published
-      ? text('إرجاع للمسودات', 'Unpublish')
-      : text('نشر القصة', 'Publish Story');
-
-    publishButton.onclick = async () => {
+    item.querySelector('.toggle-publish').onclick = async () => {
       if (!isAdmin) return;
 
-      publishButton.disabled = true;
-
-      const { data: updated, error: updateError } = await db
+      const { error: updateError } = await db
         .from('stories')
         .update({ published: !story.published })
-        .eq('id', story.id)
-        .select('id');
+        .eq('id', storyId);
 
-      if (updateError || !updated?.length) {
-        alert(
-          text('تعذر تحديث القصة: ', 'Update failed: ') +
-          (updateError?.message || 'لم يتم التحديث')
-        );
-
-        publishButton.disabled = false;
+      if (updateError) {
+        showError(updateError.message);
         return;
       }
 
@@ -1360,57 +1120,41 @@ async function loadAdminStories() {
       await loadStories();
     };
 
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.className = 'outline-btn';
-    deleteButton.textContent = text('حذف القصة', 'Delete Story');
-
-    deleteButton.onclick = async () => {
+    item.querySelector('.delete-story').onclick = async () => {
       if (!isAdmin) return;
 
-      if (!confirm(text(
-        'هل تريد حذف القصة نهائيًا؟',
-        'Do you want to permanently delete this story?'
-      ))) {
-        return;
-      }
+      const confirmed = confirm(text(
+        'هل أنت متأكد من حذف هذه القصة؟',
+        'Are you sure you want to delete this story?'
+      ));
+
+      if (!confirmed) return;
 
       const { error: deleteError } = await db
         .from('stories')
         .delete()
-        .eq('id', story.id);
+        .eq('id', storyId);
 
       if (deleteError) {
-        alert(
-          text('تعذر الحذف: ', 'Delete failed: ') +
-          deleteError.message
-        );
+        showError(deleteError.message);
         return;
       }
 
       await loadAdminStories();
       await loadStories();
     };
-
-    item.append(
-      title,
-      status,
-      category,
-      publishButton,
-      deleteButton
-    );
-
-    container.appendChild(item);
   });
 }
 
 /* =========================================
-   استعادة الجلسة وبدء التطبيق
+   APP INITIALIZATION
 ========================================= */
 
 async function initializeApp() {
   try {
-    // عرض القصص المحفوظة حتى قبل اكتمال الاتصال
+    await checkAdmin();
+    updateLoginButton();
+
     const cachedStories = getCachedStories();
 
     if (cachedStories !== null) {
@@ -1418,53 +1162,51 @@ async function initializeApp() {
       renderStories();
     }
 
-    // استعادة جلسة المستخدم عند توفر الإنترنت
     if (navigator.onLine) {
-      const { data, error } = await db.auth.getUser();
-
-      if (error) {
-        console.warn('Auth:', error.message);
-      }
-
-      if (data?.user) {
-        await checkAdmin();
-      }
+      await loadStories();
     }
 
-    updateLanguage();
-    updateLoginButton();
-    setupFolderNavigation();
+    const authResult = await db.auth.getSession();
 
-    // مزامنة القصص أو عرض النسخة المحفوظة
-    await loadStories();
+    if (authResult.data?.session?.user) {
+      currentUser = authResult.data.session.user;
+      await checkAdmin();
+      updateLoginButton();
+    }
+
+    db.auth.onAuthStateChange(async (_event, session) => {
+      currentUser = session?.user || null;
+
+      if (currentUser) {
+        await checkAdmin();
+      } else {
+        isAdmin = false;
+      }
+
+      updateLoginButton();
+    });
+
+    console.log('Qessat Masr initialized successfully');
 
   } catch (error) {
-    console.error('Initialization error:', error);
-
-    // محاولة الاستمرار بالنسخة المحفوظة
-    const cachedStories = getCachedStories();
-
-    if (cachedStories !== null) {
-      allStories = cachedStories;
-      renderStories();
-    }
+    console.error('App initialization error:', error);
   }
 }
 
 /* =========================================
-   زر الرجوع في الهاتف
+   GLOBAL EVENTS
 ========================================= */
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && explorerOpen) {
-    closeExplorer();
+  if (event.key === 'Escape') {
+    const reader = $('storyReader');
+
+    if (reader?.classList.contains('active')) {
+      reader.classList.remove('active');
+    } else if (explorerOpen) {
+      closeExplorer();
+    }
   }
 });
 
-/* =========================================
-   تشغيل التطبيق
-========================================= */
-
 initializeApp();
-
-console.log('Qessat Masr - Online and Offline Ready');
